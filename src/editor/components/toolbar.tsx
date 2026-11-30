@@ -382,7 +382,7 @@ function EmojiControls({ tooltipSide }: { tooltipSide: TooltipSide }) {
           <TooltipContent side={tooltipSide}>Choose emoji</TooltipContent>
         </Tooltip>
         <PopoverContent
-          className="w-80"
+          className="w-80 animate-none! duration-0"
           data-editor-popover=""
           side={tooltipSide}
         >

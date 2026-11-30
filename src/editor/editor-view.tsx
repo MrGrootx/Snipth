@@ -15,7 +15,13 @@ import { SelectionFrame } from "./components/selection-frame";
 import { TextBox } from "./components/text-box";
 import { Toolbar } from "./components/toolbar";
 import { EditorStore, EditorStoreContext, useEditor } from "./editor-store";
-import { DEFAULT_EMOJI, readRecentEmoji } from "./emoji";
+import {
+  DEFAULT_EMOJI,
+  loadEmojiCatalog,
+  readRecentEmoji,
+  warmEmojiGlyphs,
+} from "./emoji";
+import { EMOJI_FONT_FAMILY } from "./shapes";
 import { useCaptureActions } from "./use-capture-actions";
 import { useKeyboardShortcuts } from "./use-keyboard-shortcuts";
 import { usePointerControls } from "./use-pointer-controls";
@@ -48,8 +54,19 @@ async function createSession(frame: CaptureFrame): Promise<Session> {
 export function EditorView() {
   const [session, setSession] = useState<Session | null>(null);
 
-  // This window is loaded ahead of time and reused: it waits for a capture,
-  // shows it, and resets when the capture ends.
+
+  useEffect(() => {
+    let stopWarming: () => void = () => undefined;
+    const id = requestIdleCallback(async () => {
+      const groups = await loadEmojiCatalog();
+      stopWarming = warmEmojiGlyphs(groups, EMOJI_FONT_FAMILY);
+    });
+    return () => {
+      cancelIdleCallback(id);
+      stopWarming();
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     const handle = async (event: OverlayEvent) => {

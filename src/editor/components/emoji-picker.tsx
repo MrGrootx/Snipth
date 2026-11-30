@@ -1,3 +1,5 @@
+import type { Range } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { Search } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmojiPickerSkeleton } from "@/components/loading-skeletons";
@@ -5,7 +7,7 @@ import { TooltipButton } from "@/components/tooltip-button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { EmojiEntry, EmojiGroup } from "../emoji";
-import { loadEmojiCatalog } from "../emoji";
+import { loadEmojiCatalog, loadedEmojiCatalog } from "../emoji";
 import { EMOJI_FONT_FAMILY } from "../shapes";
 
 interface EmojiPickerProps {
@@ -13,7 +15,23 @@ interface EmojiPickerProps {
   recent: readonly string[];
 }
 
+const COLUMNS = 8;
+const HEADER_HEIGHT = 24;
+const ROW_HEIGHT = 38;
+const LIST_HEIGHT = 256;
+const LIST_WIDTH = 300;
 const NO_MATCH = 3;
+
+type Row =
+  | { kind: "header"; title: string }
+  | { kind: "emojis"; emojis: readonly EmojiEntry[] }
+  | { kind: "empty"; text: string };
+
+interface Section {
+  emojis: readonly EmojiEntry[];
+  emptyText?: string;
+  title: string;
+}
 
 function matchRank(entry: EmojiEntry, needle: string) {
   const label = entry.label.toLowerCase();
@@ -26,28 +44,86 @@ function matchRank(entry: EmojiEntry, needle: string) {
   return entry.keywords.includes(needle) ? 2 : NO_MATCH;
 }
 
+function search(groups: readonly EmojiGroup[], needle: string) {
+  return groups
+    .flatMap((group) => group.emojis)
+    .map((entry) => ({ entry, rank: matchRank(entry, needle) }))
+    .filter(({ rank }) => rank < NO_MATCH)
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ entry }) => entry);
+}
+
+function toRows(sections: readonly Section[]) {
+  const rows: Row[] = [];
+  const headerIndexes: number[] = [];
+  for (const section of sections) {
+    headerIndexes.push(rows.length);
+    rows.push({ kind: "header", title: section.title });
+    if (section.emojis.length === 0 && section.emptyText) {
+      rows.push({ kind: "empty", text: section.emptyText });
+    }
+    for (let i = 0; i < section.emojis.length; i += COLUMNS) {
+      rows.push({
+        emojis: section.emojis.slice(i, i + COLUMNS),
+        kind: "emojis",
+      });
+    }
+  }
+  return { headerIndexes, rows };
+}
+
 export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
-  const [groups, setGroups] = useState<EmojiGroup[] | null>(null);
+  const [groups, setGroups] = useState(loadedEmojiCatalog);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const sectionRefs = useRef(new Map<number, HTMLElement>());
 
   useEffect(() => {
-    loadEmojiCatalog().then(setGroups);
-  }, []);
-
-  const results = useMemo(() => {
-    const needle = deferredQuery.trim().toLowerCase();
-    if (!(groups && needle)) {
-      return null;
+    if (!groups) {
+      loadEmojiCatalog().then(setGroups);
     }
-    return groups
-      .flatMap((group) => group.emojis)
-      .map((entry) => ({ entry, rank: matchRank(entry, needle) }))
-      .filter(({ rank }) => rank < NO_MATCH)
-      .sort((a, b) => a.rank - b.rank)
-      .map(({ entry }) => entry);
-  }, [groups, deferredQuery]);
+  }, [groups]);
+
+  const needle = deferredQuery.trim().toLowerCase();
+
+  const { headerIndexes, rows, groupHeaders } = useMemo(() => {
+    if (!groups) {
+      return { groupHeaders: [], headerIndexes: [], rows: [] };
+    }
+    if (needle) {
+      const results = search(groups, needle);
+      return {
+        groupHeaders: [],
+        ...toRows([
+          {
+            emojis: results,
+            emptyText: "No emoji found.",
+            title: `Results for “${deferredQuery.trim()}”`,
+          },
+        ]),
+      };
+    }
+    const recentSection: Section[] =
+      recent.length > 0
+        ? [
+            {
+              emojis: recent.map((emoji) => ({
+                emoji,
+                keywords: "",
+                label: emoji,
+              })),
+              title: "Recently used",
+            },
+          ]
+        : [];
+    const flat = toRows([
+      ...recentSection,
+      ...groups.map((group) => ({ emojis: group.emojis, title: group.name })),
+    ]);
+    return {
+      ...flat,
+      groupHeaders: flat.headerIndexes.slice(recentSection.length),
+    };
+  }, [groups, needle, deferredQuery, recent]);
 
   if (!groups) {
     return <EmojiPickerSkeleton />;
@@ -67,16 +143,70 @@ export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
         />
       </div>
 
-      {results ? null : (
+      <EmojiList
+        groupHeaders={groupHeaders}
+        groups={groups}
+        headerIndexes={headerIndexes}
+        key={needle}
+        onPick={onPick}
+        rows={rows}
+        showTabs={!needle}
+      />
+    </div>
+  );
+}
+
+interface EmojiListProps {
+  groupHeaders: readonly number[];
+  groups: readonly EmojiGroup[];
+  headerIndexes: readonly number[];
+  onPick: (emoji: string) => void;
+  rows: readonly Row[];
+  showTabs: boolean;
+}
+
+
+function EmojiList({
+  groupHeaders,
+  groups,
+  headerIndexes,
+  onPick,
+  rows,
+  showTabs,
+}: EmojiListProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const headerFor = (index: number) =>
+    headerIndexes.findLast((header) => header <= index) ?? 0;
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    estimateSize: (index) =>
+      rows[index]?.kind === "emojis" ? ROW_HEIGHT : HEADER_HEIGHT,
+    getScrollElement: () => viewportRef.current,
+    initialRect: { height: LIST_HEIGHT, width: LIST_WIDTH },
+    overscan: 4,
+    rangeExtractor: (range: Range) => {
+      const indexes = new Set([
+        headerFor(range.startIndex),
+        ...defaultRangeExtractor(range),
+      ]);
+      return [...indexes].sort((a, b) => a - b);
+    },
+  });
+  const activeHeader = headerFor(virtualizer.range?.startIndex ?? 0);
+
+  return (
+    <>
+      {showTabs ? (
         <div className="flex justify-between">
-          {groups.map((group) => (
+          {groups.map((group, index) => (
             <TooltipButton
               className="text-base leading-none"
               key={group.id}
               onClick={() =>
-                sectionRefs.current
-                  .get(group.id)
-                  ?.scrollIntoView({ block: "start" })
+                virtualizer.scrollToIndex(groupHeaders[index] ?? 0, {
+                  align: "start",
+                })
               }
               size="icon"
               style={{ fontFamily: EMOJI_FONT_FAMILY }}
@@ -87,92 +217,80 @@ export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
             </TooltipButton>
           ))}
         </div>
-      )}
+      ) : null}
 
-      <ScrollArea className="h-64 [&_[data-slot=scroll-area-viewport]>div]:block!">
-        {results ? (
-          <EmojiSection
-            emojis={results}
-            emptyText="No emoji found."
-            onPick={onPick}
-            title={`Results for “${deferredQuery.trim()}”`}
-          />
-        ) : (
-          <>
-            {recent.length > 0 ? (
-              <EmojiSection
-                emojis={recent.map((emoji) => ({
-                  emoji,
-                  keywords: "",
-                  label: emoji,
-                }))}
-                onPick={onPick}
-                title="Recently used"
-              />
-            ) : null}
-            {groups.map((group) => (
-              <EmojiSection
-                emojis={group.emojis}
-                key={group.id}
-                onPick={onPick}
-                ref={(element) => {
-                  if (element) {
-                    sectionRefs.current.set(group.id, element);
-                  }
-                }}
-                title={group.name}
-              />
-            ))}
-          </>
-        )}
+      <ScrollArea
+        className="h-64 [&_[data-slot=scroll-area-viewport]>div]:block!"
+        viewportRef={viewportRef}
+      >
+        <div
+          className="relative pr-2.5"
+          data-emoji-list=""
+          style={{
+            fontFamily: EMOJI_FONT_FAMILY,
+            height: virtualizer.getTotalSize(),
+          }}
+        >
+          {virtualizer.getVirtualItems().map((item) => {
+            const row = rows[item.index];
+            if (!row) {
+              return null;
+            }
+            const sticky = activeHeader === item.index;
+            const style = sticky
+              ? { height: item.size, position: "sticky" as const, top: 0 }
+              : { height: item.size, transform: `translateY(${item.start}px)` };
+            return (
+              <div
+                className={sticky ? "z-10" : "absolute inset-x-0 top-0"}
+                key={item.key}
+                style={style}
+              >
+                <RowContent onPick={onPick} row={row} />
+              </div>
+            );
+          })}
+        </div>
       </ScrollArea>
-    </div>
+    </>
   );
 }
 
-interface EmojiSectionProps {
-  emojis: readonly EmojiEntry[];
-  emptyText?: string;
-  onPick: (emoji: string) => void;
-  ref?: (element: HTMLElement | null) => void;
-  title: string;
-}
-
-function EmojiSection({
-  emojis,
-  emptyText,
+function RowContent({
   onPick,
-  ref,
-  title,
-}: EmojiSectionProps) {
-  return (
-    <section
-      className="pr-2.5 pb-2"
-      ref={ref}
-      style={{ containIntrinsicSize: "auto 320px", contentVisibility: "auto" }}
-    >
-      <h3 className="bg-popover text-muted-foreground sticky top-0 z-10 py-1 text-[11px] font-medium">
-        {title}
+  row,
+}: {
+  onPick: (emoji: string) => void;
+  row: Row;
+}) {
+  if (row.kind === "header") {
+    return (
+      <h3 className="bg-popover text-muted-foreground flex h-full items-center font-sans text-[11px] font-medium">
+        {row.title}
       </h3>
-      {emojis.length === 0 && emptyText ? (
-        <p className="text-muted-foreground py-6 text-center">{emptyText}</p>
-      ) : (
-        <div className="grid grid-cols-8 gap-0.5">
-          {emojis.map((entry) => (
-            <button
-              aria-label={entry.label}
-              className="hover:bg-muted focus-visible:ring-ring grid aspect-square place-items-center rounded-md text-xl leading-none outline-none focus-visible:ring-2"
-              key={entry.emoji}
-              onClick={() => onPick(entry.emoji)}
-              style={{ fontFamily: EMOJI_FONT_FAMILY }}
-              title={entry.label}
-              type="button"
-            >
-              {entry.emoji}
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
+    );
+  }
+  if (row.kind === "empty") {
+    return (
+      <p className="text-muted-foreground py-6 text-center font-sans">
+        {row.text}
+      </p>
+    );
+  }
+  return (
+    <div className="grid grid-cols-8 gap-0.5">
+      {row.emojis.map((entry) => (
+        <button
+          aria-label={entry.label}
+          className="hover:bg-muted focus-visible:ring-ring grid h-9 place-items-center rounded-md text-xl leading-none outline-none focus-visible:ring-2"
+          key={entry.emoji}
+          onClick={() => onPick(entry.emoji)}
+          title={entry.label}
+          type="button"
+        >
+          {entry.emoji}
+        </button>
+      ))}
+    </div>
   );
 }

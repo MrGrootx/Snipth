@@ -37,6 +37,11 @@ interface RawEmoji {
 }
 
 let catalog: Promise<EmojiGroup[]> | null = null;
+let loaded: EmojiGroup[] | null = null;
+
+export function loadedEmojiCatalog() {
+  return loaded;
+}
 
 export function loadEmojiCatalog(): Promise<EmojiGroup[]> {
   catalog ??= import("emojibase-data/en/data.json").then(
@@ -61,14 +66,45 @@ export function loadEmojiCatalog(): Promise<EmojiGroup[]> {
         });
         groups.set(item.group, entries);
       }
-      return [...groups].map(([id, emojis]) => ({
+      loaded = [...groups].map(([id, emojis]) => ({
         emojis,
         id,
         name: GROUP_NAMES[id] ?? "Other",
       }));
+      return loaded;
     }
   );
   return catalog;
+}
+
+const WARM_CHUNK = 120;
+const PICKER_FONT_PX = 20;
+
+export function warmEmojiGlyphs(
+  groups: readonly EmojiGroup[],
+  fontFamily: string
+) {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) {
+    return () => undefined;
+  }
+  context.font = `${PICKER_FONT_PX * window.devicePixelRatio}px ${fontFamily}`;
+  const emojis = groups.flatMap((group) =>
+    group.emojis.map((entry) => entry.emoji)
+  );
+  let next = 0;
+  let handle = 0;
+  const drawChunk = () => {
+    for (const emoji of emojis.slice(next, next + WARM_CHUNK)) {
+      context.fillText(emoji, 0, PICKER_FONT_PX);
+    }
+    next += WARM_CHUNK;
+    if (next < emojis.length) {
+      handle = requestIdleCallback(drawChunk);
+    }
+  };
+  handle = requestIdleCallback(drawChunk);
+  return () => cancelIdleCallback(handle);
 }
 
 const RECENT_KEY = "sniply.recent-emoji";
