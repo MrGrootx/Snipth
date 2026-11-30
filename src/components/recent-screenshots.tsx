@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Copy, FolderOpen, ImageOff, Trash2 } from "lucide-react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyScreenshot, revealScreenshot } from "@/actions/gallery";
 import { TooltipButton } from "@/components/tooltip-button";
 import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -24,10 +25,8 @@ import { thumbnailUrl } from "@/shared/gallery";
 
 const RECENT_COUNT = 8;
 
-/** Stops a row action from also opening the viewer. */
 const stop = (event: MouseEvent) => event.stopPropagation();
 
-/** The latest screenshots as a table; click a row to view it. */
 export function RecentScreenshots() {
   const { t } = useTranslation();
   const { trash } = usePlatformLabels();
@@ -49,7 +48,8 @@ export function RecentScreenshots() {
         <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           {t("recent.title")}
         </h2>
-        {gallery.total > 0 ? (
+        {gallery.loading ? <Skeleton className="h-6 w-24" /> : null}
+        {!gallery.loading && gallery.total > 0 ? (
           <Link
             className={buttonVariants({ size: "sm", variant: "ghost" })}
             to="/gallery"
@@ -61,39 +61,30 @@ export function RecentScreenshots() {
       </header>
 
       <div className="bg-card overflow-hidden rounded-xl border">
-        {recent.length === 0 ? (
+        {gallery.loading ? (
+          <RecentTable>
+            <RecentSkeletonRows />
+          </RecentTable>
+        ) : null}
+        {!gallery.loading && recent.length === 0 ? (
           <div className="text-muted-foreground flex h-28 flex-col items-center justify-center gap-2 text-xs">
             <ImageOff className="size-5 opacity-60" />
-            {gallery.loading ? t("recent.loading") : t("recent.empty")}
+            {t("recent.empty")}
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-16 pl-4">
-                  {t("recent.preview")}
-                </TableHead>
-                <TableHead>{t("recent.name")}</TableHead>
-                <TableHead className="w-28">{t("recent.size")}</TableHead>
-                <TableHead className="w-28">{t("recent.taken")}</TableHead>
-                <TableHead className="w-28 pr-4 text-right">
-                  {t("recent.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recent.map((item, index) => (
-                <RecentRow
-                  item={item}
-                  key={item.name}
-                  onDelete={() => setPendingDelete([item.name])}
-                  onOpen={() => setViewing(index)}
-                  trash={trash}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        ) : null}
+        {!gallery.loading && recent.length > 0 ? (
+          <RecentTable>
+            {recent.map((item, index) => (
+              <RecentRow
+                item={item}
+                key={item.name}
+                onDelete={() => setPendingDelete([item.name])}
+                onOpen={() => setViewing(index)}
+                trash={trash}
+              />
+            ))}
+          </RecentTable>
+        ) : null}
       </div>
 
       <ImageViewer
@@ -109,6 +100,63 @@ export function RecentScreenshots() {
       />
     </section>
   );
+}
+
+const SKELETON_ROWS = [
+  { id: "a", nameWidth: "70%" },
+  { id: "b", nameWidth: "55%" },
+  { id: "c", nameWidth: "80%" },
+  { id: "d", nameWidth: "62%" },
+  { id: "e", nameWidth: "74%" },
+];
+
+function RecentTable({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className="w-16 pl-4">{t("recent.preview")}</TableHead>
+          <TableHead>{t("recent.name")}</TableHead>
+          <TableHead className="w-28">{t("recent.size")}</TableHead>
+          <TableHead className="w-28">{t("recent.taken")}</TableHead>
+          <TableHead className="w-28 pr-4 text-right">
+            {t("recent.actions")}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
+  );
+}
+
+function RecentSkeletonRows() {
+  return SKELETON_ROWS.map((row) => (
+    <TableRow className="hover:bg-transparent" key={row.id}>
+      <TableCell className="pl-4">
+        <Skeleton className="h-9 w-12" />
+      </TableCell>
+      <TableCell>
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-3.5" style={{ width: row.nameWidth }} />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-3 w-12" />
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-3 w-20" />
+      </TableCell>
+      <TableCell className="pr-4">
+        <div className="flex justify-end gap-1.5">
+          <Skeleton className="size-6" />
+          <Skeleton className="size-6" />
+          <Skeleton className="size-6" />
+        </div>
+      </TableCell>
+    </TableRow>
+  ));
 }
 
 interface RecentRowProps {

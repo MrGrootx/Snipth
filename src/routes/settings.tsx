@@ -3,6 +3,7 @@ import { FolderOpen, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setTheme } from "@/actions/theme";
+import { SettingsSkeleton } from "@/components/loading-skeletons";
 import { Page } from "@/components/page";
 import { ScreenshotShortcutRow } from "@/components/screenshot-shortcut-row";
 import { SettingRow, SettingsGroup } from "@/components/settings-group";
@@ -44,7 +45,7 @@ function SettingsPage() {
   }, [settings]);
 
   if (!settings) {
-    return null;
+    return <SettingsSkeleton />;
   }
 
   const savePattern = () => {

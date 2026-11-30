@@ -19,13 +19,14 @@ import { createLimiter, mapLimit } from "../utils/concurrency";
 import { IMAGE_HEADER_BYTES, readImageSize } from "./image-size";
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
-/** Thumbnails fit inside this box; wide enough for the largest grid column on HiDPI. */
 const THUMBNAIL_BOX = { height: 1200, width: 600 };
 const THUMBNAIL_QUALITY = 80;
 const SCAN_CONCURRENCY = 32;
 const PERSIST_DELAY_MS = 2000;
 const TRASH_CONCURRENCY = 8;
 const QUICK_HEADER_BYTES = 512;
+const PRUNE_INTERVAL_MS = 10 * 60 * 1000;
+const PRUNE_CONCURRENCY = 8;
 
 function saveDirectory() {
   return settingsStore.get().saveDirectory;
@@ -39,7 +40,6 @@ function thumbnailDir() {
   return path.join(app.getPath("userData"), "thumbnails");
 }
 
-/** The absolute path of a screenshot, refusing anything outside the folder. */
 export function resolveScreenshot(name: string) {
   return path.join(saveDirectory(), galleryNameSchema.parse(name));
 }
@@ -53,7 +53,6 @@ async function readSizeIndex() {
     ) as SizeIndexRow[];
     return new Map(rows.map(([file, m, s, w, h]) => [file, { h, m, s, w }]));
   } catch {
-    // No index yet (or an unreadable one): sizes are re-read from headers.
     return new Map<string, CachedSize>();
   }
 }
@@ -65,16 +64,12 @@ interface CachedSize {
   w: number;
 }
 
-/**
- * Knows every screenshot in the save folder. Image sizes are read from file
- * headers once and cached on disk, so re-listing tens of thousands of files
- * costs one `stat` each. Thumbnails are generated lazily and cached too.
- */
+
 class GalleryIndex {
   private sizes = new Map<string, CachedSize>();
   private sizesLoading: Promise<void> | null = null;
   private persistTimer: NodeJS.Timeout | null = null;
-  /** Thumbnail generation is CPU heavy; a few at a time keeps the UI smooth. */
+  private lastPruneAt = 0;
   private readonly thumbnailQueue = createLimiter(4);
   private readonly pendingThumbnails = new Map<string, Promise<string>>();
 
@@ -99,16 +94,47 @@ class GalleryIndex {
       this.describe(directory, entry.name).catch(() => null)
     );
 
+    const found = items
+      .filter((item): item is GalleryItem => item !== null)
+      .sort((a, b) => b.m - a.m);
+    this.forgetMissing(directory, found);
     this.schedulePersist();
-    return {
-      directory,
-      items: items
-        .filter((item): item is GalleryItem => item !== null)
-        .sort((a, b) => b.m - a.m),
-    };
+    this.pruneThumbnails(directory, found);
+    return { directory, items: found };
   }
 
-  /** Moves screenshots to the Recycle Bin / Trash, so a mistake can be undone. */
+  private forgetMissing(directory: string, items: readonly GalleryItem[]) {
+    const present = new Set(
+      items.map((item) => path.join(directory, item.name))
+    );
+    for (const file of this.sizes.keys()) {
+      if (path.dirname(file) === directory && !present.has(file)) {
+        this.sizes.delete(file);
+      }
+    }
+  }
+
+
+  private pruneThumbnails(directory: string, items: readonly GalleryItem[]) {
+    const now = Date.now();
+    if (now - this.lastPruneAt < PRUNE_INTERVAL_MS) {
+      return;
+    }
+    this.lastPruneAt = now;
+
+    const keep = new Set(
+      items.map((item) =>
+        thumbnailName(path.join(directory, item.name), item.m, item.s)
+      )
+    );
+    for (const pending of this.pendingThumbnails.keys()) {
+      keep.add(path.basename(pending));
+    }
+    removeStaleThumbnails(keep).catch((error) =>
+      console.warn("[gallery] could not clean up thumbnails:", error)
+    );
+  }
+
   async trash(names: readonly string[]) {
     const results = await mapLimit(names, TRASH_CONCURRENCY, async (name) => {
       const file = resolveScreenshot(name);
@@ -125,22 +151,18 @@ class GalleryIndex {
     return { deleted: names.length - failed.length, failed };
   }
 
-  /**
-   * Returns the path of a cached thumbnail, creating it if needed. Requests
-   * cancelled while still queued (the tile scrolled away) are skipped.
-   */
+ 
   async thumbnailFor(name: string, signal?: AbortSignal): Promise<string> {
     const file = resolveScreenshot(name);
     const info = await stat(file);
     const target = path.join(
       thumbnailDir(),
-      `${hash(`${file}|${info.mtimeMs}|${info.size}`)}.jpg`
+      thumbnailName(file, info.mtimeMs, info.size)
     );
     if (existsSync(target)) {
       return target;
     }
 
-    // Several tiles can ask for the same thumbnail; build it once.
     const pending = this.pendingThumbnails.get(target);
     if (pending) {
       return pending;
@@ -178,13 +200,12 @@ class GalleryIndex {
     if (info) {
       const thumbnail = path.join(
         thumbnailDir(),
-        `${hash(`${file}|${info.m}|${info.s}`)}.jpg`
+        thumbnailName(file, info.m, info.s)
       );
       await rm(thumbnail, { force: true });
     }
   }
 
-  /** Reads the on-disk size index once, on first use. */
   private loadSizes() {
     this.sizesLoading ??= readSizeIndex().then((sizes) => {
       this.sizes = sizes;
@@ -216,7 +237,28 @@ function hash(value: string) {
   return createHash("sha1").update(value).digest("hex");
 }
 
-/** Reads width/height from the first bytes of the file (0×0 if unknown). */
+function thumbnailName(file: string, modified: number, size: number) {
+  return `${hash(`${file}|${modified}|${size}`)}.jpg`;
+}
+
+async function removeStaleThumbnails(keep: ReadonlySet<string>) {
+  let files: string[];
+  try {
+    files = await readdir(thumbnailDir());
+  } catch {
+    return;
+  }
+  const stale = files.filter(
+    (file) => file.endsWith(".jpg") && !keep.has(file)
+  );
+  await mapLimit(stale, PRUNE_CONCURRENCY, (file) =>
+    rm(path.join(thumbnailDir(), file), { force: true })
+  );
+  if (stale.length > 0) {
+    console.info(`[gallery] removed ${stale.length} stale thumbnails`);
+  }
+}
+
 async function readSizeFromFile(file: string) {
   const handle = await open(file, "r");
   try {
@@ -225,8 +267,7 @@ async function readSizeFromFile(file: string) {
       const { bytesRead } = await handle.read(buffer, 0, length, 0);
       return readImageSize(buffer.subarray(0, bytesRead));
     };
-    // PNG and WebP keep their size in the first few bytes; only JPEGs with
-    // large metadata blocks need the longer read.
+
     const size =
       (await readHeader(QUICK_HEADER_BYTES)) ??
       (await readHeader(IMAGE_HEADER_BYTES));
@@ -236,10 +277,7 @@ async function readSizeFromFile(file: string) {
   }
 }
 
-/**
- * Uses the OS thumbnailer (fast, and it understands every format the OS
- * does), falling back to decoding and resizing the image ourselves.
- */
+
 async function createThumbnail(file: string) {
   try {
     return await nativeImage.createThumbnailFromPath(file, THUMBNAIL_BOX);

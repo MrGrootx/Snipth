@@ -1,5 +1,6 @@
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { EmojiPickerSkeleton } from "@/components/loading-skeletons";
 import { TooltipButton } from "@/components/tooltip-button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -49,12 +50,7 @@ export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
   }, [groups, deferredQuery]);
 
   if (!groups) {
-    return (
-      <div className="text-muted-foreground flex h-72 items-center justify-center gap-2">
-        <Loader2 className="size-4 animate-spin" />
-        Loading emoji…
-      </div>
-    );
+    return <EmojiPickerSkeleton />;
   }
 
   return (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   chooseSaveDirectory,
   getSettings,
@@ -7,59 +7,44 @@ import {
   updateSettings,
 } from "@/actions/settings";
 import type { Settings, SettingsPatch } from "@/shared/settings";
-import type { ShortcutsStatus } from "@/shared/shortcuts";
+import { queryKeys } from "@/utils/query-client";
 
-let lastSettings: Settings | null = null;
-let lastShortcuts: ShortcutsStatus | null = null;
-
-/** The Win + Shift + S helper takes a moment to start; re-check briefly. */
-const STATUS_RECHECK_MS = [400, 1200, 3000];
+const STARTING_POLL_MS = 400;
 
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings | null>(lastSettings);
-  const [shortcuts, setShortcuts] = useState<ShortcutsStatus | null>(
-    lastShortcuts
-  );
+  const client = useQueryClient();
 
-  const loadShortcuts = useCallback(async () => {
-    const next = await getShortcutsStatus();
-    lastShortcuts = next;
-    setShortcuts(next);
-  }, []);
+  const settings = useQuery({
+    queryFn: getSettings,
+    queryKey: queryKeys.settings,
+  });
 
-  const refresh = useCallback(async () => {
-    const next = await getSettings();
-    lastSettings = next;
-    setSettings(next);
-    await loadShortcuts();
-  }, [loadShortcuts]);
+  const shortcuts = useQuery({
+    queryFn: getShortcutsStatus,
+    queryKey: queryKeys.shortcuts,
+    refetchInterval: (query) =>
+      query.state.data?.snip.state === "starting" ? STARTING_POLL_MS : false,
+  });
 
-  useEffect(() => {
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
-
-  const apply = useCallback(
-    async (change: Promise<Settings>) => {
-      const next = await change;
-      lastSettings = next;
-      setSettings(next);
-      await loadShortcuts();
-      for (const delay of STATUS_RECHECK_MS) {
-        setTimeout(loadShortcuts, delay);
+  const change = useMutation({
+    mutationFn: (run: () => Promise<Settings>) => run(),
+    onSuccess: (next) => {
+      const previous = client.getQueryData<Settings>(queryKeys.settings);
+      client.setQueryData(queryKeys.settings, next);
+      client.invalidateQueries({ queryKey: queryKeys.shortcuts });
+      if (previous?.saveDirectory !== next.saveDirectory) {
+        client.invalidateQueries({ queryKey: queryKeys.gallery });
       }
     },
-    [loadShortcuts]
-  );
+  });
 
   return {
-    chooseFolder: () => apply(chooseSaveDirectory()),
-    hotkey: shortcuts?.hotkey ?? null,
-    refreshShortcuts: loadShortcuts,
-    reset: () => apply(resetSettings()),
-    settings,
-    snip: shortcuts?.snip ?? null,
-    update: (patch: SettingsPatch) => apply(updateSettings(patch)),
+    chooseFolder: () => change.mutateAsync(chooseSaveDirectory),
+    hotkey: shortcuts.data?.hotkey ?? null,
+    reset: () => change.mutateAsync(resetSettings),
+    settings: settings.data ?? null,
+    snip: shortcuts.data?.snip ?? null,
+    update: (patch: SettingsPatch) =>
+      change.mutateAsync(() => updateSettings(patch)),
   };
 }

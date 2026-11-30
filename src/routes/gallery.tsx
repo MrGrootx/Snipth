@@ -4,13 +4,13 @@ import {
   CheckSquare,
   Image as ImageIcon,
   ImageOff,
-  Loader2,
   RefreshCw,
   Search,
   Trash2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { GallerySkeleton } from "@/components/loading-skeletons";
 import { TooltipButton } from "@/components/tooltip-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,7 +79,6 @@ function GalleryPage() {
     await gallery.remove(names);
   };
 
-  // Ctrl/⌘+A selects all, Delete trashes the selection, Esc clears it.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || viewing !== null) {
@@ -312,12 +311,7 @@ function EmptyState({ error, filtered, loading, onRetry }: EmptyStateProps) {
     );
   }
   if (loading) {
-    return (
-      <div className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm">
-        <Loader2 className="size-4 animate-spin" />
-        Looking for screenshots…
-      </div>
-    );
+    return <GallerySkeleton />;
   }
   return (
     <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 text-sm">

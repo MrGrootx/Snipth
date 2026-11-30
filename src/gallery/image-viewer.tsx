@@ -33,6 +33,10 @@ interface ImageViewerProps {
   onIndexChange: (index: number | null) => void;
 }
 
+
+const NAV_BUTTON_CLASS =
+  "absolute inset-y-0 my-auto size-11 rounded-full active:not-aria-[haspopup]:translate-y-0 [&_svg:not([class*='size-'])]:size-5";
+
 export function ImageViewer({
   index,
   items,
@@ -159,7 +163,7 @@ export function ImageViewer({
               {items.length > 1 ? (
                 <>
                   <TooltipButton
-                    className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full"
+                    className={`${NAV_BUTTON_CLASS} left-3`}
                     onClick={() => step(-1)}
                     shortcut={["←"]}
                     side="right"
@@ -170,7 +174,7 @@ export function ImageViewer({
                     <ChevronLeft />
                   </TooltipButton>
                   <TooltipButton
-                    className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full"
+                    className={`${NAV_BUTTON_CLASS} right-3`}
                     onClick={() => step(1)}
                     shortcut={["→"]}
                     side="left"
@@ -190,10 +194,7 @@ export function ImageViewer({
   );
 }
 
-/**
- * The full-resolution image, faded in once decoded. Keyed by file name, so
- * each screenshot starts hidden while the blurred thumbnail shows beneath.
- */
+
 function FullImage({ item }: { item: GalleryItem }) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [ready, setReady] = useState(false);

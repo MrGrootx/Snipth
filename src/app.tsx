@@ -1,3 +1,4 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,6 +10,7 @@ import { EditorView } from "./editor/editor-view";
 import { PinView } from "./pin/pin-view";
 import type { View } from "./shared/capture";
 import { VIEWS } from "./shared/capture";
+import { queryClient } from "./utils/query-client";
 import { router } from "./utils/routes";
 import "./localization/i18n";
 
@@ -21,9 +23,11 @@ function MainApp() {
   }, [i18n]);
 
   return (
-    <TooltipProvider delayDuration={400}>
-      <RouterProvider router={router} />
-    </TooltipProvider>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider delayDuration={400}>
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 

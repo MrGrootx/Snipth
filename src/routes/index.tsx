@@ -15,6 +15,7 @@ import { SettingsGroup } from "@/components/settings-group";
 import { TooltipButton } from "@/components/tooltip-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TOOL_KEYS, TOOL_ORDER } from "@/editor/tools";
 import { usePlatform } from "@/hooks/use-platform";
 import { useSettings } from "@/hooks/use-settings";
@@ -115,11 +116,15 @@ function HomePage() {
           }
           title={t("home.shortcutsCard")}
         >
-          <ShortcutLine
-            keys={hotkeyKeys}
-            label={t("home.customShortcut")}
-            missing={t("home.noShortcut")}
-          />
+          {hotkey ? (
+            <ShortcutLine
+              keys={hotkeyKeys}
+              label={t("home.customShortcut")}
+              missing={t("home.noShortcut")}
+            />
+          ) : (
+            <LineSkeleton />
+          )}
           {snip?.state === "active" ? (
             <ShortcutLine
               keys={["Win", "Shift", "S"]}
@@ -143,7 +148,15 @@ function HomePage() {
           }
           title={t("home.savedTo")}
         >
-          <div className="flex min-w-0 flex-col gap-0.5">
+          {settings ? null : (
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+          )}
+          <div
+            className={settings ? "flex min-w-0 flex-col gap-0.5" : "hidden"}
+          >
             <span className="truncate text-sm font-medium">{folderName}</span>
             <span
               className="text-muted-foreground truncate text-xs"
@@ -223,6 +236,15 @@ function ShortcutLine({ keys, label, missing }: ShortcutLineProps) {
       ) : (
         <span className="text-muted-foreground text-xs">{missing}</span>
       )}
+    </div>
+  );
+}
+
+function LineSkeleton() {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Skeleton className="h-3.5 w-24" />
+      <Skeleton className="h-5 w-20" />
     </div>
   );
 }

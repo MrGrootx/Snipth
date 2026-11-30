@@ -1,12 +1,8 @@
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDeferredValue, useMemo, useState } from "react";
 import { listGallery, trashScreenshots } from "@/actions/gallery";
 import type { GalleryItem, GalleryListing } from "@/shared/gallery";
+import { queryKeys } from "@/utils/query-client";
 
 export type GallerySort = "newest" | "oldest" | "largest" | "name";
 
@@ -18,45 +14,19 @@ const COMPARE: Record<GallerySort, (a: GalleryItem, b: GalleryItem) => number> =
     oldest: (a, b) => a.m - b.m,
   };
 
-/**
- * The last listing, kept across page visits so returning to the gallery
- * shows the grid immediately while a fresh scan runs in the background.
- */
-let lastListing: GalleryListing | null = null;
+const NO_ITEMS: GalleryItem[] = [];
 
-/**
- * Loads the screenshots folder and keeps it fresh: it re-scans when the
- * window regains focus (e.g. after taking a screenshot).
- */
 export function useGallery() {
-  const [items, setItems] = useState<GalleryItem[]>(lastListing?.items ?? []);
-  const [directory, setDirectory] = useState(lastListing?.directory ?? "");
-  const [loading, setLoading] = useState(lastListing === null);
-  const [error, setError] = useState<string | null>(null);
+  const client = useQueryClient();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<GallerySort>("newest");
-  // Filtering 100k names on every keystroke would stutter; let React defer it.
   const deferredQuery = useDeferredValue(query);
 
-  const refresh = useCallback(async () => {
-    try {
-      const listing = await listGallery();
-      lastListing = listing;
-      setItems(listing.items);
-      setDirectory(listing.directory);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
+  const listing = useQuery({
+    queryFn: listGallery,
+    queryKey: queryKeys.gallery,
+  });
+  const items = listing.data?.items ?? NO_ITEMS;
 
   const visible = useMemo(() => {
     const needle = deferredQuery.trim().toLowerCase();
@@ -66,35 +36,35 @@ export function useGallery() {
     return [...matching].sort(COMPARE[sort]);
   }, [items, deferredQuery, sort]);
 
-  /** Moves files to the trash and drops them from the grid right away. */
-  const remove = useCallback(
-    async (names: readonly string[]) => {
+  const trash = useMutation({
+    mutationFn: (names: readonly string[]) => trashScreenshots([...names]),
+    onMutate: async (names) => {
+      await client.cancelQueries({ queryKey: queryKeys.gallery });
       const doomed = new Set(names);
-      setItems((current) => {
-        const kept = current.filter((item) => !doomed.has(item.name));
-        if (lastListing) {
-          lastListing = { ...lastListing, items: kept };
-        }
-        return kept;
-      });
-      const result = await trashScreenshots([...names]);
-      if (result.failed.length > 0) {
-        // Bring back whatever could not be deleted.
-        await refresh();
-      }
-      return result;
+      client.setQueryData<GalleryListing>(queryKeys.gallery, (current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.filter((item) => !doomed.has(item.name)),
+            }
+          : current
+      );
     },
-    [refresh]
-  );
+    onSettled: (result) => {
+      if (!result || result.failed.length > 0) {
+        client.invalidateQueries({ queryKey: queryKeys.gallery });
+      }
+    },
+  });
 
   return {
-    directory,
+    directory: listing.data?.directory ?? "",
+    error: listing.error ? listing.error.message : null,
     items: visible,
-    error,
-    loading,
+    loading: listing.isPending,
     query,
-    refresh,
-    remove,
+    refresh: () => listing.refetch(),
+    remove: (names: readonly string[]) => trash.mutateAsync(names),
     setQuery,
     setSort,
     sort,
