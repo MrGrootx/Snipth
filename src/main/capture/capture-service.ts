@@ -1,28 +1,30 @@
-import type {
-  BrowserWindow,
-  Display,
-  NativeImage,
-  WebContents,
-} from "electron";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import type { BrowserWindow, Display, WebContents } from "electron";
 import { app, screen } from "electron";
 import type {
   CaptureFrame,
   FinishCaptureInput,
   OverlayEvent,
 } from "@/shared/capture";
+import { GALLERY_SCHEME } from "@/shared/gallery";
 import { deliverToClipboard, deliverToDisk } from "../output/deliver";
 import { pinService } from "../output/pin-service";
 import { Screenshot } from "../output/screenshot";
 import { settingsStore } from "../settings-store";
 import { snipShortcut } from "../shortcuts/snip-shortcut";
 import { Mailbox } from "./mailbox";
+import {
+  canCaptureNatively,
+  captureDirectory,
+  nativeCapture,
+} from "./native-capture";
 import { createOverlayWindow, revealOverlayWindow } from "./overlay-window";
 import { explainMissingScreenAccess, getScreenAccess } from "./screen-access";
 import { grabAllDisplays } from "./screen-grabber";
 
 interface Overlay {
   display: Display;
-  image: NativeImage;
   window: BrowserWindow;
 }
 
@@ -35,6 +37,18 @@ interface Timeline {
 
 const OVERLAY_LOAD_TIMEOUT_MS = 10_000;
 
+/** What an overlay needs to show a captured screen. */
+function frameFor(display: Display, image: string): CaptureFrame {
+  const settings = settingsStore.get();
+  return {
+    bounds: { ...display.bounds, x: 0, y: 0 },
+    drawColor: settings.drawColor,
+    drawSize: settings.drawSize,
+    image,
+    platform: process.platform,
+    showMagnifier: settings.showMagnifier,
+  };
+}
 
 class CaptureService {
   private overlays = new Map<number, Overlay>();
@@ -43,6 +57,10 @@ class CaptureService {
   private opening: Promise<void> | null = null;
   private timeline: Timeline | null = null;
   private stuckTimer: NodeJS.Timeout | null = null;
+  /** Bumped when a capture ends, so a capture still being grabbed stops. */
+  private generation = 0;
+  /** BMP files of the running capture, deleted when it ends. */
+  private captureFiles: string[] = [];
 
   get isBusy() {
     return this.opening !== null || this.overlays.size > 0;
@@ -50,6 +68,11 @@ class CaptureService {
 
   prepare() {
     this.prewarm();
+    nativeCapture
+      .prepare()
+      .catch((error) =>
+        console.warn("[capture] fast capture unavailable:", error)
+      );
     const rewarm = () => this.prewarm();
     screen.on("display-added", rewarm);
     screen.on("display-removed", rewarm);
@@ -133,22 +156,94 @@ class CaptureService {
     }
 
     const startedAt = performance.now();
-    const shots = await grabAllDisplays();
     this.timeline = {
       encodeMs: 0,
-      grabbedAt: performance.now(),
+      grabbedAt: startedAt,
       revealed: false,
       startedAt,
     };
 
-    for (const shot of shots) {
-      const window = this.takeWarmOverlay(shot.display);
-      this.overlays.set(window.webContents.id, { ...shot, window });
-      this.mailboxes
-        .get(window.webContents.id)
-        ?.push({ frame: this.frameFor(shot), type: "frame" });
+    if (canCaptureNatively()) {
+      try {
+        await this.showNative();
+        return;
+      } catch (error) {
+        // Nothing was shown yet; fall back to Electron's capture.
+        console.warn("[capture] fast capture failed, falling back:", error);
+      }
+    }
+    await this.showWithDesktopCapturer();
+  }
+
+  /**
+   * Fast path (Windows): the screen under the cursor is grabbed and shown
+   * first, then the others, each in ~25 ms and without any PNG encoding.
+   */
+  private async showNative() {
+    const { generation } = this;
+    const cursor = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+
+    // A failure here throws, and the caller falls back to Electron.
+    await this.grabAndShow(cursor, generation);
+    if (this.timeline) {
+      this.timeline.grabbedAt = performance.now();
     }
     this.watchForStuckOverlays();
+
+    const others = screen
+      .getAllDisplays()
+      .filter((display) => display.id !== cursor.id);
+    await Promise.all(
+      others.map((display) =>
+        this.grabAndShow(display, generation).catch((error) =>
+          console.warn(`[capture] skipped display ${display.id}:`, error)
+        )
+      )
+    );
+  }
+
+  /** Grabs one display with the helper and shows it in its overlay. */
+  private async grabAndShow(display: Display, generation: number) {
+    const name = `${generation}-${display.id}.bmp`;
+    const file = path.join(captureDirectory(), name);
+    // Windows works in physical pixels; Electron's bounds are scaled.
+    await nativeCapture.grab(
+      screen.dipToScreenRect(null, display.bounds),
+      file
+    );
+    if (generation !== this.generation) {
+      // The capture ended while this display was being grabbed.
+      await rm(file, { force: true });
+      return;
+    }
+    this.captureFiles.push(file);
+    this.showOverlay(display, `${GALLERY_SCHEME}://capture/${name}`);
+  }
+
+  /** Fallback (macOS, or if the helper fails): every screen at once. */
+  private async showWithDesktopCapturer() {
+    const shots = await grabAllDisplays();
+    if (this.timeline) {
+      this.timeline.grabbedAt = performance.now();
+    }
+    for (const shot of shots) {
+      const encodeStart = performance.now();
+      const dataUrl = shot.image.toDataURL();
+      if (this.timeline) {
+        this.timeline.encodeMs += performance.now() - encodeStart;
+      }
+      this.showOverlay(shot.display, dataUrl);
+    }
+    this.watchForStuckOverlays();
+  }
+
+  /** Hands `image` (a URL) to the display's overlay, which reveals itself. */
+  private showOverlay(display: Display, image: string) {
+    const window = this.takeWarmOverlay(display);
+    this.overlays.set(window.webContents.id, { display, window });
+    this.mailboxes
+      .get(window.webContents.id)
+      ?.push({ frame: frameFor(display, image), type: "frame" });
   }
 
   /** A loaded overlay for `display`, or a fresh one if none is ready. */
@@ -206,28 +301,6 @@ class CaptureService {
     }
   }
 
-  private frameFor({
-    display,
-    image,
-  }: Pick<Overlay, "display" | "image">): CaptureFrame {
-    const settings = settingsStore.get();
-    const encodeStart = performance.now();
-    const dataUrl = image.toDataURL();
-    if (this.timeline) {
-      this.timeline.encodeMs += performance.now() - encodeStart;
-    }
-
-    return {
-      bounds: { ...display.bounds, x: 0, y: 0 },
-      drawColor: settings.drawColor,
-      drawSize: settings.drawSize,
-      image: dataUrl,
-      platform: process.platform,
-      showMagnifier: settings.showMagnifier,
-    };
-  }
-
-
   private watchForStuckOverlays() {
     const ids = [...this.overlays.keys()];
     if (this.stuckTimer) {
@@ -245,7 +318,6 @@ class CaptureService {
   }
 
   private close() {
-
     if (this.stuckTimer) {
       clearTimeout(this.stuckTimer);
       this.stuckTimer = null;
@@ -253,6 +325,12 @@ class CaptureService {
     const overlays = [...this.overlays.values()];
     this.overlays = new Map();
     this.timeline = null;
+    this.generation += 1;
+    const files = this.captureFiles;
+    this.captureFiles = [];
+    for (const file of files) {
+      rm(file, { force: true }).catch(() => undefined);
+    }
 
     for (const { display, window } of overlays) {
       if (window.isDestroyed()) {

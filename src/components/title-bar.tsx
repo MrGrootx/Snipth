@@ -14,7 +14,6 @@ const NAV_ITEMS = [
   { label: "nav.settings", to: "/settings" },
 ] as const;
 
-
 export function TitleBar() {
   const { t } = useTranslation();
   const platform = usePlatform();

@@ -1,7 +1,6 @@
 import i18next from "i18next";
 import { en } from "@/localization/locales/en";
 
-
 const i18n = i18next.createInstance();
 i18n.init({
   fallbackLng: "en",

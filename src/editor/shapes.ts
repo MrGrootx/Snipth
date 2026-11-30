@@ -353,7 +353,6 @@ interface PixelCache {
   scale: number;
 }
 
-
 const pixelCache = new WeakMap<PixelateShape, PixelCache>();
 
 function pixelsFor(

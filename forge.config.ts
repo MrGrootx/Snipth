@@ -22,7 +22,9 @@ const config: ForgeConfig = {
     asar: true,
     executableName: "Sniply",
     icon: "assets/icon",
-    extraResource: isWindows ? ["native/bin/sniply-keyhook.exe"] : [],
+    extraResource: isWindows
+      ? ["native/bin/sniply-keyhook.exe", "native/bin/sniply-capture.exe"]
+      : [],
     extendInfo: {
       NSScreenCaptureUsageDescription:
         "Sniply needs screen access to take screenshots.",

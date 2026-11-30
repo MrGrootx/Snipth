@@ -39,6 +39,9 @@ let lastSessionId = 0;
 
 async function createSession(frame: CaptureFrame): Promise<Session> {
   const image = new Image();
+  // Fast captures come from sniply://; requesting them with CORS keeps the
+  // canvases that read them (magnifier, pixelate, export) usable.
+  image.crossOrigin = "anonymous";
   image.src = frame.image;
   await image.decode();
 
@@ -158,6 +161,7 @@ function Editor({
       <img
         alt=""
         className="pointer-events-none absolute inset-0 size-full"
+        crossOrigin="anonymous"
         draggable={false}
         height={view.height}
         src={frame.image}

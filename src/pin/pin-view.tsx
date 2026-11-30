@@ -16,7 +16,6 @@ interface DragStart {
   window: Point;
 }
 
-
 export function PinView() {
   const { t } = useTranslation();
   const [image, setImage] = useState<string | null>(null);

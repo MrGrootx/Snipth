@@ -78,7 +78,6 @@ function writeSettingsFile(settings: Settings) {
   renameSync(temp, target);
 }
 
-
 function validFields(raw: unknown): SettingsPatch {
   if (typeof raw !== "object" || raw === null) {
     return {};

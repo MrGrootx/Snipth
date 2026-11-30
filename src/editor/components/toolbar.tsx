@@ -91,7 +91,6 @@ function hidesToolbar(state: EditorState) {
   );
 }
 
-
 function createPlacementSelector() {
   let last: Rect | null = null;
   return (state: EditorState) => {

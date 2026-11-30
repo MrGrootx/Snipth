@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 
-
 export function useSelection(order: readonly string[]) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);

@@ -15,7 +15,6 @@ function toHex(red: number, green: number, blue: number) {
     .join("")}`;
 }
 
-
 function magnifiedPoint(state: EditorState) {
   const { gesture, pointer, selection } = state;
   const picking =
@@ -29,7 +28,6 @@ interface MagnifierProps {
   image: HTMLImageElement;
   view: Size;
 }
-
 
 export function Magnifier({ image, view }: MagnifierProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);

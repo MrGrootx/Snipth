@@ -50,7 +50,6 @@ function abortError() {
   return new DOMException("The request was aborted.", "AbortError");
 }
 
-
 function waitFor(job: ThumbnailJob, signal?: AbortSignal, counted = false) {
   if (!counted) {
     job.waiting += 1;
@@ -121,7 +120,6 @@ class GalleryIndex {
   private watcher: FSWatcher | null = null;
   private watchedDirectory: string | null = null;
 
- 
   async list(): Promise<GalleryListing> {
     const directory = saveDirectory();
     const { cached } = this;
@@ -157,6 +155,7 @@ class GalleryIndex {
         this.invalidate();
       });
     } catch {
+      this.watcher = null;
     }
   }
 
@@ -251,7 +250,6 @@ class GalleryIndex {
     if (await exists(target)) {
       return target;
     }
-
 
     const job: ThumbnailJob = { promise: Promise.resolve(target), waiting: 1 };
     job.promise = this.thumbnailQueue(async () => {

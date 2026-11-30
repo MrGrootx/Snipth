@@ -55,7 +55,6 @@ interface AnnotationCanvasProps {
   view: Size;
 }
 
-
 export function AnnotationCanvas({ image, view }: AnnotationCanvasProps) {
   const shapesRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);

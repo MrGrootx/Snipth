@@ -4,6 +4,7 @@ import { IPC_CHANNELS, inDevelopment } from "./constants";
 import { applyAppIdentity } from "./main/app-identity";
 import { showMainWindow } from "./main/app-window";
 import { captureService } from "./main/capture/capture-service";
+import { nativeCapture } from "./main/capture/native-capture";
 import {
   handleGalleryProtocol,
   registerGalleryScheme,
@@ -107,6 +108,7 @@ function start() {
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
     snipShortcut.dispose();
+    nativeCapture.dispose();
   });
 }
 

@@ -4,7 +4,6 @@ export function nextToast() {
   return ipc.client.toast.next();
 }
 
-
 export function toastsDone(lastShownId: number) {
   return ipc.client.toast.done({ id: lastShownId });
 }

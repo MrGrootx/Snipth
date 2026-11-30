@@ -19,7 +19,6 @@ function readTheme(): "dark" | "light" {
   }
 }
 
-
 export function ToastView() {
   const { t } = useTranslation();
 
@@ -60,7 +59,6 @@ export function ToastView() {
         toast.success(message.title, options);
       }
     };
-
 
     const listen = async (): Promise<void> => {
       try {

@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 
-
 function detectPlatform(): NodeJS.Platform {
   const name = navigator.platform.toLowerCase();
   if (name.startsWith("mac")) {

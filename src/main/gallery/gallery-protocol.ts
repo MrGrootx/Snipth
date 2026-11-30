@@ -1,19 +1,21 @@
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { net, protocol } from "electron";
 import { GALLERY_SCHEME, galleryNameSchema } from "@/shared/gallery";
+import {
+  CAPTURE_FILE_PATTERN,
+  captureDirectory,
+} from "../capture/native-capture";
 import { galleryIndex, resolveScreenshot } from "./gallery-index";
 
-/** Thumbnails and images are addressed by name + mtime, so they never go stale. */
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
-/**
- * Must run before the app is ready. A "standard, secure" scheme behaves like
- * https for the renderer: it can be used in <img>, cached and fetched.
- */
+
 export function registerGalleryScheme() {
   protocol.registerSchemesAsPrivileged([
     {
       privileges: {
+        corsEnabled: true,
         secure: true,
         standard: true,
         stream: true,
@@ -24,14 +26,13 @@ export function registerGalleryScheme() {
   ]);
 }
 
-/**
- * Serves `sniply://thumb/<name>` and `sniply://image/<name>`. Only plain file
- * names inside the screenshots folder are accepted, so a page can never use
- * this to read other files.
- */
+
 export function handleGalleryProtocol() {
   protocol.handle(GALLERY_SCHEME, async (request) => {
     const url = new URL(request.url);
+    if (url.hostname === "capture") {
+      return serveCapture(url);
+    }
     const parsed = galleryNameSchema.safeParse(
       decodeURIComponent(url.pathname.slice(1))
     );
@@ -52,4 +53,24 @@ export function handleGalleryProtocol() {
       return new Response("Not found", { status: 404 });
     }
   });
+}
+
+
+async function serveCapture(url: URL) {
+  const name = decodeURIComponent(url.pathname.slice(1));
+  if (!CAPTURE_FILE_PATTERN.test(name)) {
+    return new Response("Bad request", { status: 400 });
+  }
+  try {
+    const response = await net.fetch(
+      pathToFileURL(path.join(captureDirectory(), name)).toString()
+    );
+    const headers = new Headers(response.headers);
+    headers.set("access-control-allow-origin", "*");
+    headers.set("cache-control", "no-store");
+    headers.set("content-type", "image/bmp");
+    return new Response(response.body, { headers, status: response.status });
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
 }

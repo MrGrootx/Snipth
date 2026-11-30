@@ -3,7 +3,6 @@ import { nativeImage } from "electron";
 
 const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
 
-
 export class Screenshot {
   #image: NativeImage | null;
   #png: Buffer | null;
