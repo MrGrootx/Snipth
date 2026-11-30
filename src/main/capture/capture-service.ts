@@ -4,7 +4,7 @@ import type {
   NativeImage,
   WebContents,
 } from "electron";
-import { app, nativeImage, screen } from "electron";
+import { app, screen } from "electron";
 import type {
   CaptureFrame,
   FinishCaptureInput,
@@ -12,6 +12,7 @@ import type {
 } from "@/shared/capture";
 import { deliverToClipboard, deliverToDisk } from "../output/deliver";
 import { pinService } from "../output/pin-service";
+import { Screenshot } from "../output/screenshot";
 import { settingsStore } from "../settings-store";
 import { snipShortcut } from "../shortcuts/snip-shortcut";
 import { Mailbox } from "./mailbox";
@@ -25,7 +26,6 @@ interface Overlay {
   window: BrowserWindow;
 }
 
-/** Where the time goes between "capture" and the overlay appearing. */
 interface Timeline {
   encodeMs: number;
   grabbedAt: number;
@@ -35,31 +35,19 @@ interface Timeline {
 
 const OVERLAY_LOAD_TIMEOUT_MS = 10_000;
 
-/**
- * Owns one capture at a time: grabs every display, covers each with an
- * overlay, and routes the user's final choice (copy / save / pin).
- *
- * Loading an overlay page takes about two seconds, so one hidden, loaded
- * overlay per display is kept ready ("warm"). A capture only sends each one
- * its screenshot and shows it; afterwards the overlays hide and reset
- * instead of being destroyed.
- */
+
 class CaptureService {
-  /** Overlays of the running capture, keyed by their webContents id. */
   private overlays = new Map<number, Overlay>();
-  /** Loaded, hidden overlays waiting for the next capture, by display id. */
   private readonly warm = new Map<number, BrowserWindow>();
-  /** Messages to each overlay window, keyed by webContents id. */
   private readonly mailboxes = new Map<number, Mailbox<OverlayEvent>>();
-  /** Screens being grabbed and overlays being prepared. */
   private opening: Promise<void> | null = null;
   private timeline: Timeline | null = null;
+  private stuckTimer: NodeJS.Timeout | null = null;
 
   get isBusy() {
     return this.opening !== null || this.overlays.size > 0;
   }
 
-  /** Loads overlays ahead of time and keeps them in step with the displays. */
   prepare() {
     this.prewarm();
     const rewarm = () => this.prewarm();
@@ -67,15 +55,12 @@ class CaptureService {
     screen.on("display-removed", rewarm);
     screen.on("display-metrics-changed", rewarm);
   }
-
-  /** Starts a capture; ignored while one is already running. */
   start() {
     if (!this.isBusy) {
       this.open();
     }
   }
 
-  /** Long-polled by each overlay window for its next frame or "end". */
   nextEvent(sender: WebContents): Promise<OverlayEvent> {
     const mailbox = this.mailboxes.get(sender.id);
     if (!mailbox) {
@@ -84,13 +69,11 @@ class CaptureService {
     return mailbox.next();
   }
 
-  /** Called by an overlay once its screenshot is on screen. */
   reveal(sender: WebContents) {
     const overlay = this.require(sender);
     revealOverlayWindow(overlay.window, overlay.display);
     this.logTimeline();
 
-    // Give keyboard focus to the display the user is looking at.
     const cursorDisplay = screen.getDisplayNearestPoint(
       screen.getCursorScreenPoint()
     );
@@ -105,19 +88,19 @@ class CaptureService {
 
   async finish(sender: WebContents, input: FinishCaptureInput) {
     const overlay = this.require(sender);
-    const image = nativeImage.createFromDataURL(input.image);
+    const shot = Screenshot.fromPngDataUrl(input.image);
     const { x, y } = overlay.display.bounds;
     this.close();
 
     switch (input.action) {
       case "copy":
-        await deliverToClipboard(image);
+        await deliverToClipboard(shot);
         break;
       case "save":
-        await deliverToDisk(image);
+        await deliverToDisk(shot);
         break;
       case "pin":
-        pinService.open(image, {
+        pinService.open(shot, {
           ...input.selection,
           x: x + input.selection.x,
           y: y + input.selection.y,
@@ -182,6 +165,11 @@ class CaptureService {
     const { id } = window.webContents;
     this.mailboxes.set(id, new Mailbox());
 
+    window.webContents.on("render-process-gone", () => {
+      window.destroy();
+      setImmediate(() => this.prewarm());
+    });
+
     window.on("closed", () => {
       this.mailboxes.delete(id);
       for (const [displayId, warmWindow] of this.warm) {
@@ -189,7 +177,6 @@ class CaptureService {
           this.warm.delete(displayId);
         }
       }
-      // Closing an overlay mid-capture (e.g. Alt+F4) ends the whole capture.
       if (this.overlays.delete(id)) {
         this.close();
       }
@@ -197,7 +184,6 @@ class CaptureService {
     return window;
   }
 
-  /** Makes sure every display has a loaded overlay waiting, and no others. */
   private prewarm() {
     if (this.isBusy) {
       return;
@@ -241,14 +227,14 @@ class CaptureService {
     };
   }
 
-  /**
-   * Overlays stay hidden until their renderer is ready. If none shows up
-   * (e.g. the renderer crashed), end the capture rather than leaving
-   * invisible windows that block new captures.
-   */
+
   private watchForStuckOverlays() {
     const ids = [...this.overlays.keys()];
-    setTimeout(() => {
+    if (this.stuckTimer) {
+      clearTimeout(this.stuckTimer);
+    }
+    this.stuckTimer = setTimeout(() => {
+      this.stuckTimer = null;
       const running = ids.flatMap((id) => this.overlays.get(id) ?? []);
       const anyVisible = running.some(({ window }) => window.isVisible());
       if (running.length > 0 && !anyVisible) {
@@ -258,8 +244,12 @@ class CaptureService {
     }, OVERLAY_LOAD_TIMEOUT_MS);
   }
 
-  /** Ends the capture: overlays hide, reset and go back to the warm pool. */
   private close() {
+
+    if (this.stuckTimer) {
+      clearTimeout(this.stuckTimer);
+      this.stuckTimer = null;
+    }
     const overlays = [...this.overlays.values()];
     this.overlays = new Map();
     this.timeline = null;

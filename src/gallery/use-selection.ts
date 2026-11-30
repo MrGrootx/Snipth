@@ -1,20 +1,18 @@
 import { useCallback, useRef, useState } from "react";
 
-/**
- * Multi-selection by key, with the usual modifiers: a plain toggle, and
- * Shift to extend from the last clicked item over the current order.
- */
+
 export function useSelection(order: readonly string[]) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);
 
   const toggle = useCallback(
     (key: string, extend: boolean) => {
+      const from = anchor.current ? order.indexOf(anchor.current) : -1;
+      const to = order.indexOf(key);
+      anchor.current = key;
+
       setSelected((current) => {
         const next = new Set(current);
-        const from = anchor.current ? order.indexOf(anchor.current) : -1;
-        const to = order.indexOf(key);
-
         if (extend && from !== -1 && to !== -1) {
           const [start, end] = from < to ? [from, to] : [to, from];
           for (const item of order.slice(start, end + 1)) {
@@ -27,7 +25,6 @@ export function useSelection(order: readonly string[]) {
         }
         return next;
       });
-      anchor.current = key;
     },
     [order]
   );

@@ -31,9 +31,10 @@ export function useCaptureActions(
 
     try {
       const png = await exportSelection({ image, selection, shapes, view });
-      // Remember the brush so the next capture starts the same way.
-      await updateSettings({ drawColor: brush.color, drawSize: brush.size });
       await finishCapture({ action, image: png, selection });
+      updateSettings({ drawColor: brush.color, drawSize: brush.size }).catch(
+        (error) => console.error("Could not remember the brush:", error)
+      );
     } catch (error) {
       console.error(`Could not ${action} the capture:`, error);
       finished.current = false;

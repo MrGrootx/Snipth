@@ -1,4 +1,6 @@
 import { Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,27 +24,35 @@ export function DeleteDialog({
   onCancel,
   onConfirm,
 }: DeleteDialogProps) {
+  const { t } = useTranslation();
   const { trash } = usePlatformLabels();
-  const count = names.length;
-  const what =
-    count === 1 ? `“${names[0]}”` : `${count.toLocaleString()} screenshots`;
+  // Callers clear `names` to close the dialog; keep showing the last list
+  // during the closing animation instead of "Move 0 screenshots…".
+  const [shown, setShown] = useState(names);
+  if (names.length > 0 && names !== shown) {
+    setShown(names);
+  }
+  const count = shown.length;
 
   return (
-    <AlertDialog onOpenChange={(open) => !open && onCancel()} open={count > 0}>
+    <AlertDialog
+      onOpenChange={(open) => !open && onCancel()}
+      open={names.length > 0}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            Move {what} to the {trash}?
+            {t("deleteDialog.title", { count, name: shown[0], trash })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            You can restore {count === 1 ? "it" : "them"} from the {trash}.
+            {t("deleteDialog.description", { count, trash })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} variant="destructive">
             <Trash2 />
-            Move to {trash}
+            {t("recent.delete", { trash })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

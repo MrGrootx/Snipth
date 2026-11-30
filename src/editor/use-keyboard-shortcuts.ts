@@ -28,7 +28,7 @@ function belongsToControl(target: EventTarget | null) {
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLInputElement ||
     (target instanceof Element &&
-      target.closest("[data-editor-popover]") !== null)
+      target.closest('[data-editor-popover], [role="slider"]') !== null)
   );
 }
 
@@ -105,6 +105,11 @@ export function useKeyboardShortcuts(actions: CaptureActions, view: Size) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (belongsToControl(event.target) || event.altKey) {
+        return;
+      }
+      // Mid-drag, shortcuts like undo or delete would fight the drag (which
+      // re-applies its starting shapes); only Escape still cancels.
+      if (store.getState().gesture !== "none" && event.key !== "Escape") {
         return;
       }
 

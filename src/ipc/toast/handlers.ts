@@ -6,7 +6,9 @@ export const next = procedure.handler(({ context }) =>
   toastService.next(context.sender)
 );
 
-export const done = procedure.handler(() => toastService.hide());
+export const done = procedure
+  .input(toastIdSchema)
+  .handler(({ input }) => toastService.done(input.id));
 
 export const reveal = procedure
   .input(toastIdSchema)

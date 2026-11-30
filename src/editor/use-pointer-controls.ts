@@ -49,7 +49,6 @@ const GESTURE_OF: Record<Drag["kind"], Gesture> = {
 
 const STAMP_TOOLS = new Set<ToolId>(["counter", "emoji", "text"]);
 
-
 export function movableShapeAt(
   shapes: readonly Shape[],
   tool: ToolId,
@@ -87,12 +86,10 @@ function shapeHandleUnder(store: EditorStore, target: EventTarget) {
 
 const TEXT_EDIT_TOOLS = new Set<ToolId>(["select", "text"]);
 
-
 function planDrag(
   store: EditorStore,
   point: Point,
-  target: EventTarget,
-  clicks: number
+  target: EventTarget
 ): DragKind | null {
   const { brush, selection, shapes, tool } = store.getState();
 
@@ -108,13 +105,6 @@ function planDrag(
   const handle = handleUnder(target);
   if (handle && selection) {
     return { handle, kind: "resize", start: selection };
-  }
-  if (clicks >= 2 && TEXT_EDIT_TOOLS.has(tool)) {
-    const text = shapeAt(shapes, point, (item) => item.kind === "text");
-    if (text) {
-      store.editText(text.id);
-      return null;
-    }
   }
   const shape =
     selection && containsPoint(selection, point)
@@ -185,7 +175,6 @@ function applyDrag(
   }
 }
 
-
 export function usePointerControls(view: Size, onCancel: () => void) {
   const store = useEditorStore();
   const drag = useRef<Drag | null>(null);
@@ -207,7 +196,7 @@ export function usePointerControls(view: Size, onCancel: () => void) {
     }
 
     const origin = pointOf(event, view);
-    const plan = planDrag(store, origin, event.target, event.detail);
+    const plan = planDrag(store, origin, event.target);
     if (plan) {
       drag.current = { ...plan, origin, started: false };
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -265,6 +254,17 @@ export function usePointerControls(view: Size, onCancel: () => void) {
 
   return {
     onContextMenu: (event: MouseEvent) => event.preventDefault(),
+    onDoubleClick: (event: MouseEvent) => {
+      const { shapes, tool } = store.getState();
+      if (!TEXT_EDIT_TOOLS.has(tool)) {
+        return;
+      }
+      const point = { x: event.clientX, y: event.clientY };
+      const text = shapeAt(shapes, point, (item) => item.kind === "text");
+      if (text) {
+        store.editText(text.id);
+      }
+    },
     onLostPointerCapture: end,
     onPointerDown: begin,
     onPointerMove: move,

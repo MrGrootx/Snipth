@@ -19,6 +19,7 @@ import { DeleteDialog } from "@/gallery/delete-dialog";
 import { formatBytes, formatDate, formatRelative } from "@/gallery/format";
 import { ImageViewer } from "@/gallery/image-viewer";
 import { useGallery } from "@/gallery/use-gallery";
+import { useNow } from "@/hooks/use-now";
 import { usePlatformLabels } from "@/hooks/use-platform";
 import type { GalleryItem } from "@/shared/gallery";
 import { thumbnailUrl } from "@/shared/gallery";
@@ -32,7 +33,11 @@ export function RecentScreenshots() {
   const { trash } = usePlatformLabels();
   const gallery = useGallery();
   const recent = gallery.items.slice(0, RECENT_COUNT);
-  const [viewing, setViewing] = useState<number | null>(null);
+  // Keeps "Taken" labels like "5 minutes ago" current.
+  const now = useNow();
+  // Tracked by name so a refresh that adds a screenshot can't switch images.
+  const [viewing, setViewing] = useState<string | null>(null);
+  const viewingIndex = recent.findIndex((item) => item.name === viewing);
   const [pendingDelete, setPendingDelete] = useState<readonly string[]>([]);
 
   const confirmDelete = async () => {
@@ -54,7 +59,7 @@ export function RecentScreenshots() {
             className={buttonVariants({ size: "sm", variant: "ghost" })}
             to="/gallery"
           >
-            {t("recent.viewAll", { count: gallery.total.toLocaleString() })}
+            {t("recent.viewAll", { count: gallery.total })}
             <ArrowRight />
           </Link>
         ) : null}
@@ -74,12 +79,13 @@ export function RecentScreenshots() {
         ) : null}
         {!gallery.loading && recent.length > 0 ? (
           <RecentTable>
-            {recent.map((item, index) => (
+            {recent.map((item) => (
               <RecentRow
                 item={item}
                 key={item.name}
+                now={now}
                 onDelete={() => setPendingDelete([item.name])}
-                onOpen={() => setViewing(index)}
+                onOpen={() => setViewing(item.name)}
                 trash={trash}
               />
             ))}
@@ -88,10 +94,12 @@ export function RecentScreenshots() {
       </div>
 
       <ImageViewer
-        index={viewing}
+        index={viewingIndex >= 0 ? viewingIndex : null}
         items={recent}
         onDelete={(item: GalleryItem) => setPendingDelete([item.name])}
-        onIndexChange={setViewing}
+        onIndexChange={(index) =>
+          setViewing(index === null ? null : (recent[index]?.name ?? null))
+        }
       />
       <DeleteDialog
         names={pendingDelete}
@@ -161,12 +169,13 @@ function RecentSkeletonRows() {
 
 interface RecentRowProps {
   item: GalleryItem;
+  now: number;
   onDelete: () => void;
   onOpen: () => void;
   trash: string;
 }
 
-function RecentRow({ item, onDelete, onOpen, trash }: RecentRowProps) {
+function RecentRow({ item, now, onDelete, onOpen, trash }: RecentRowProps) {
   const { t } = useTranslation();
 
   return (
@@ -207,7 +216,7 @@ function RecentRow({ item, onDelete, onOpen, trash }: RecentRowProps) {
         {formatBytes(item.s)}
       </TableCell>
       <TableCell className="text-muted-foreground" title={formatDate(item.m)}>
-        {formatRelative(item.m)}
+        {formatRelative(item.m, now)}
       </TableCell>
       <TableCell className="pr-4">
         <div className="flex justify-end gap-1.5">

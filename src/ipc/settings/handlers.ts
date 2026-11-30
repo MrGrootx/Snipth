@@ -1,4 +1,5 @@
 import { dialog, shell } from "electron";
+import { t } from "@/main/i18n";
 import { settingsStore } from "@/main/settings-store";
 import { settingsPatchSchema } from "@/shared/settings";
 import { procedure, withWindow } from "../context";
@@ -17,7 +18,7 @@ export const chooseSaveDirectory = procedure
     const result = await dialog.showOpenDialog(context.window, {
       defaultPath: settingsStore.get().saveDirectory,
       properties: ["openDirectory", "createDirectory"],
-      title: "Choose where screenshots are saved",
+      title: t("dialogs.chooseFolder"),
     });
     const [directory] = result.filePaths;
     if (result.canceled || !directory) {

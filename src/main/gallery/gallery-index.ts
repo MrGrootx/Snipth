@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
-import type { Dirent } from "node:fs";
-import { existsSync } from "node:fs";
+import type { Dirent, FSWatcher } from "node:fs";
+import { watch } from "node:fs";
 import {
+  access,
   mkdir,
   open,
   readdir,
   readFile,
+  rename,
   rm,
   stat,
   writeFile,
@@ -27,6 +29,50 @@ const TRASH_CONCURRENCY = 8;
 const QUICK_HEADER_BYTES = 512;
 const PRUNE_INTERVAL_MS = 10 * 60 * 1000;
 const PRUNE_CONCURRENCY = 8;
+
+const LISTING_MAX_AGE_MS = 30_000;
+
+async function exists(file: string) {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface ThumbnailJob {
+  promise: Promise<string>;
+  waiting: number;
+}
+
+function abortError() {
+  return new DOMException("The request was aborted.", "AbortError");
+}
+
+
+function waitFor(job: ThumbnailJob, signal?: AbortSignal, counted = false) {
+  if (!counted) {
+    job.waiting += 1;
+  }
+  if (!signal) {
+    return job.promise;
+  }
+  return new Promise<string>((resolve, reject) => {
+    const onAbort = () => {
+      job.waiting -= 1;
+      reject(abortError());
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+    job.promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
 
 function saveDirectory() {
   return settingsStore.get().saveDirectory;
@@ -70,17 +116,57 @@ class GalleryIndex {
   private persistTimer: NodeJS.Timeout | null = null;
   private lastPruneAt = 0;
   private readonly thumbnailQueue = createLimiter(4);
-  private readonly pendingThumbnails = new Map<string, Promise<string>>();
+  private readonly pendingThumbnails = new Map<string, ThumbnailJob>();
+  private cached: { at: number; listing: GalleryListing } | null = null;
+  private watcher: FSWatcher | null = null;
+  private watchedDirectory: string | null = null;
 
+ 
   async list(): Promise<GalleryListing> {
     const directory = saveDirectory();
+    const { cached } = this;
+    if (
+      cached &&
+      cached.listing.directory === directory &&
+      Date.now() - cached.at < LISTING_MAX_AGE_MS
+    ) {
+      return cached.listing;
+    }
+    const listing = await this.scan(directory);
+    this.watch(directory);
+    this.cached = this.watcher ? { at: Date.now(), listing } : null;
+    return listing;
+  }
+
+  invalidate() {
+    this.cached = null;
+  }
+
+  private watch(directory: string) {
+    if (this.watchedDirectory === directory && this.watcher) {
+      return;
+    }
+    this.watcher?.close();
+    this.watcher = null;
+    this.watchedDirectory = directory;
+    try {
+      this.watcher = watch(directory, () => this.invalidate());
+      this.watcher.on("error", () => {
+        this.watcher?.close();
+        this.watcher = null;
+        this.invalidate();
+      });
+    } catch {
+    }
+  }
+
+  private async scan(directory: string): Promise<GalleryListing> {
     await this.loadSizes();
 
     let entries: Dirent[];
     try {
       entries = await readdir(directory, { withFileTypes: true });
     } catch {
-      // The folder appears with the first saved screenshot.
       return { directory, items: [] };
     }
 
@@ -127,6 +213,7 @@ class GalleryIndex {
     );
     for (const pending of this.pendingThumbnails.keys()) {
       keep.add(path.basename(pending));
+      keep.add(`${path.basename(pending)}.partial`);
     }
     removeStaleThumbnails(keep).catch((error) =>
       console.warn("[gallery] could not clean up thumbnails:", error)
@@ -145,6 +232,7 @@ class GalleryIndex {
       }
     });
     const failed = results.filter((name): name is string => name !== null);
+    this.invalidate();
     this.schedulePersist();
     return { deleted: names.length - failed.length, failed };
   }
@@ -156,25 +244,30 @@ class GalleryIndex {
       thumbnailDir(),
       thumbnailName(file, info.mtimeMs, info.size)
     );
-    if (existsSync(target)) {
+    const pending = this.pendingThumbnails.get(target);
+    if (pending) {
+      return waitFor(pending, signal);
+    }
+    if (await exists(target)) {
       return target;
     }
 
-    const pending = this.pendingThumbnails.get(target);
-    if (pending) {
-      return pending;
-    }
 
-    const job = this.thumbnailQueue(async () => {
-      signal?.throwIfAborted();
+    const job: ThumbnailJob = { promise: Promise.resolve(target), waiting: 1 };
+    job.promise = this.thumbnailQueue(async () => {
+      if (job.waiting === 0) {
+        throw abortError();
+      }
       await mkdir(thumbnailDir(), { recursive: true });
       const thumbnail = await createThumbnail(file);
-      await writeFile(target, thumbnail.toJPEG(THUMBNAIL_QUALITY));
+      const partial = `${target}.partial`;
+      await writeFile(partial, thumbnail.toJPEG(THUMBNAIL_QUALITY));
+      await rename(partial, target);
       return target;
     }).finally(() => this.pendingThumbnails.delete(target));
 
     this.pendingThumbnails.set(target, job);
-    return job;
+    return waitFor(job, signal, true);
   }
 
   private async describe(

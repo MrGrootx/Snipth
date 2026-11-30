@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Size } from "@/shared/geometry";
+import type { EditorState } from "../editor-store";
 import { useEditor } from "../editor-store";
 
 const CANVAS_SIZE = 120;
 const ZOOM = 8;
-/** Screenshot pixels shown across; odd, so the cursor's pixel is centred. */
 const SOURCE_PIXELS = CANVAS_SIZE / ZOOM;
 const OFFSET = 24;
 const FOOTER_HEIGHT = 26;
@@ -15,34 +15,34 @@ function toHex(red: number, green: number, blue: number) {
     .join("")}`;
 }
 
+
+function magnifiedPoint(state: EditorState) {
+  const { gesture, pointer, selection } = state;
+  const picking =
+    gesture === "selecting" ||
+    gesture === "resizing" ||
+    (selection === null && gesture === "none");
+  return picking ? pointer : null;
+}
+
 interface MagnifierProps {
   image: HTMLImageElement;
   view: Size;
 }
 
-/**
- * A zoomed view under the cursor for pixel-precise selections, showing the
- * cursor position (in real pixels) and the color beneath it.
- */
+
 export function Magnifier({ image, view }: MagnifierProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pointer = useEditor((state) => state.pointer);
-  const gesture = useEditor((state) => state.gesture);
-  const hasSelection = useEditor((state) => state.selection !== null);
-  const [color, setColor] = useState("#000000");
-
-  const visible =
-    pointer !== null &&
-    (gesture === "selecting" ||
-      gesture === "resizing" ||
-      (!hasSelection && gesture === "none"));
+  const swatchRef = useRef<HTMLSpanElement>(null);
+  const hexRef = useRef<HTMLSpanElement>(null);
+  const pointer = useEditor(magnifiedPoint);
   const scale = image.naturalWidth / view.width;
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d", {
       willReadFrequently: true,
     });
-    if (!(visible && pointer && ctx)) {
+    if (!(pointer && ctx)) {
       return;
     }
 
@@ -72,14 +72,19 @@ export function Magnifier({ image, view }: MagnifierProps) {
       1,
       1
     ).data;
-    setColor(toHex(red, green, blue));
+
+    const hex = toHex(red, green, blue);
+    if (swatchRef.current && hexRef.current) {
+      swatchRef.current.style.background = hex;
+      hexRef.current.textContent = hex;
+    }
 
     ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
     ctx.lineWidth = 1;
     ctx.strokeRect(middle + 0.5, middle + 0.5, ZOOM - 1, ZOOM - 1);
-  }, [image, pointer, scale, visible]);
+  }, [image, pointer, scale]);
 
-  if (!(visible && pointer)) {
+  if (!pointer) {
     return null;
   }
 
@@ -110,11 +115,8 @@ export function Magnifier({ image, view }: MagnifierProps) {
           {Math.round(pointer.x * scale)}, {Math.round(pointer.y * scale)}
         </span>
         <span className="flex items-center gap-1">
-          <span
-            className="size-2 rounded-sm border"
-            style={{ background: color }}
-          />
-          {color}
+          <span className="size-2 rounded-sm border" ref={swatchRef} />
+          <span ref={hexRef} />
         </span>
       </div>
     </div>

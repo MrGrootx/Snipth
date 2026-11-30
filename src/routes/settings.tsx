@@ -274,6 +274,22 @@ interface ColorButtonProps {
 
 function ColorButton({ onChange, tooltip, value }: ColorButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(value);
+  const [saved, setSaved] = useState(value);
+  if (value !== saved) {
+    setSaved(value);
+    setDraft(value);
+  }
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    const commit = () => onChange(input.value);
+    input.addEventListener("change", commit);
+    return () => input.removeEventListener("change", commit);
+  }, [onChange]);
 
   return (
     <>
@@ -286,18 +302,18 @@ function ColorButton({ onChange, tooltip, value }: ColorButtonProps) {
       >
         <span
           className="size-3.5 rounded-sm border"
-          style={{ background: value }}
+          style={{ background: draft }}
         />
-        {value}
+        {draft}
       </TooltipButton>
       <input
         aria-hidden="true"
         className="sr-only"
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
         ref={inputRef}
         tabIndex={-1}
         type="color"
-        value={value}
+        value={draft}
       />
     </>
   );

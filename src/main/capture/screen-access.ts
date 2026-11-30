@@ -1,5 +1,6 @@
 import { dialog, shell, systemPreferences } from "electron";
 import type { ScreenAccess } from "@/shared/capture";
+import { t } from "../i18n";
 
 const MAC_SCREEN_PRIVACY_URL =
   "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
@@ -24,12 +25,11 @@ export function openScreenAccessSettings() {
 
 export async function explainMissingScreenAccess() {
   const { response } = await dialog.showMessageBox({
-    buttons: ["Open System Settings", "Cancel"],
+    buttons: [t("home.screenAccessFix"), t("common.cancel")],
     cancelId: 1,
     defaultId: 0,
-    detail:
-      "Allow Sniply under System Settings → Privacy & Security → Screen Recording, then restart Sniply.",
-    message: "Sniply needs permission to record the screen.",
+    detail: t("dialogs.screenAccessDetail"),
+    message: t("dialogs.screenAccessMessage"),
     type: "warning",
   });
 

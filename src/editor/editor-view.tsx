@@ -15,6 +15,7 @@ import { SelectionFrame } from "./components/selection-frame";
 import { ShapeHandles } from "./components/shape-handles";
 import { TextBox } from "./components/text-box";
 import { Toolbar } from "./components/toolbar";
+import type { EditorState } from "./editor-store";
 import { EditorStore, EditorStoreContext, useEditor } from "./editor-store";
 import {
   DEFAULT_EMOJI,
@@ -173,34 +174,33 @@ function Editor({
   );
 }
 
-function useCursor() {
-  const tool = useEditor((state) => state.tool);
-  const gesture = useEditor((state) => state.gesture);
-  const overSelection = useEditor(
-    (state) =>
-      state.selection !== null &&
-      state.pointer !== null &&
-      containsPoint(state.selection, state.pointer)
-  );
-  const overMovableShape = useEditor(
-    (state) =>
-      state.selection !== null &&
-      state.pointer !== null &&
-      containsPoint(state.selection, state.pointer) &&
-      movableShapeAt(state.shapes, state.tool, state.pointer) !== null
-  );
-
+/**
+ * The overlay's cursor, as one selector returning a string, so components
+ * only re-render when the cursor actually changes. The (comparatively costly)
+ * annotation hit-test only runs when nothing is being dragged.
+ */
+function cursorFor(state: EditorState) {
+  const { gesture, pointer, selection, shapes, tool } = state;
   if (gesture === "moving" || gesture === "moving-shape") {
     return "grabbing";
   }
-  if (overMovableShape && gesture === "none") {
+  if (
+    gesture !== "none" ||
+    selection === null ||
+    pointer === null ||
+    !containsPoint(selection, pointer)
+  ) {
+    return "crosshair";
+  }
+  if (movableShapeAt(shapes, tool, pointer)) {
     return "move";
   }
-  if (tool === "text" && overSelection) {
+  if (tool === "text") {
     return "text";
   }
-  if (tool === "select" && overSelection && gesture === "none") {
-    return "move";
-  }
-  return "crosshair";
+  return tool === "select" ? "move" : "crosshair";
+}
+
+function useCursor() {
+  return useEditor(cursorFor);
 }

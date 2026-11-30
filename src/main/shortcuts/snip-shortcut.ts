@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import type { BrowserWindow } from "electron";
 import { app } from "electron";
 import type { SnipShortcutStatus } from "@/shared/shortcuts";
+import { t } from "../i18n";
 
 const HELPER_NAME = "sniply-keyhook.exe";
 const MAX_CRASHES = 5;
@@ -23,11 +24,11 @@ function helperPath() {
 function describeError(reason: string, code: string) {
   switch (reason) {
     case "busy":
-      return "Another copy of Sniply is using it.";
+      return t("shortcuts.error.busy");
     case "hook":
-      return `Windows blocked it (error ${code}).`;
+      return t("shortcuts.error.hook", { code });
     default:
-      return `The keyboard helper failed (${reason} ${code}).`;
+      return t("shortcuts.error.unknown", { code, reason });
   }
 }
 
@@ -122,7 +123,7 @@ class SnipShortcut {
     const executable = helperPath();
     if (!existsSync(executable)) {
       this.setStatus({
-        detail: `The keyboard helper is missing (${executable}).`,
+        detail: t("shortcuts.error.missing", { path: executable }),
         state: "failed",
       });
       return;
@@ -135,6 +136,9 @@ class SnipShortcut {
     });
     this.child = child;
     child.stderr.resume();
+    child.stdin.on("error", (error) =>
+      log("helper input closed:", error.message)
+    );
 
     createInterface({ input: child.stdout }).on("line", (line) =>
       this.handleLine(line.trim())
@@ -201,7 +205,7 @@ class SnipShortcut {
     if (this.crashTimes.length >= MAX_CRASHES) {
       log("giving up after repeated crashes");
       this.setStatus({
-        detail: "It kept stopping unexpectedly.",
+        detail: t("shortcuts.error.crashed"),
         state: "failed",
       });
       return;

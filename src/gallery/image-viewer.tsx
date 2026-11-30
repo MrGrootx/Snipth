@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   copyScreenshot,
   openScreenshot,
@@ -42,6 +43,7 @@ export function ImageViewer({
   onDelete,
   onIndexChange,
 }: ImageViewerProps) {
+  const { t } = useTranslation();
   const item = index === null ? undefined : items[index];
   const { mod, trash } = usePlatformLabels();
 
@@ -92,7 +94,7 @@ export function ImageViewer({
                   {formatBytes(item.s)} · {formatDate(item.m)}
                   {index === null
                     ? ""
-                    : ` · ${(index + 1).toLocaleString()} of ${items.length.toLocaleString()}`}
+                    : ` · ${t("viewer.position", { index: index + 1, total: items.length })}`}
                 </DialogDescription>
               </div>
               <TooltipButton
@@ -100,7 +102,7 @@ export function ImageViewer({
                 shortcut={[mod, "C"]}
                 side="bottom"
                 size="icon-lg"
-                tooltip="Copy image"
+                tooltip={t("recent.copy")}
                 variant="secondary"
               >
                 <Copy />
@@ -109,7 +111,7 @@ export function ImageViewer({
                 onClick={() => openScreenshot(item.name)}
                 side="bottom"
                 size="icon-lg"
-                tooltip="Open in default app"
+                tooltip={t("viewer.openExternal")}
                 variant="secondary"
               >
                 <ExternalLink />
@@ -118,7 +120,7 @@ export function ImageViewer({
                 onClick={() => revealScreenshot(item.name)}
                 side="bottom"
                 size="icon-lg"
-                tooltip="Show in folder"
+                tooltip={t("recent.reveal")}
                 variant="secondary"
               >
                 <FolderOpen />
@@ -128,7 +130,7 @@ export function ImageViewer({
                 shortcut={["Del"]}
                 side="bottom"
                 size="icon-lg"
-                tooltip={`Move to ${trash}`}
+                tooltip={t("recent.delete", { trash })}
                 variant="destructive"
               >
                 <Trash2 />
@@ -142,7 +144,7 @@ export function ImageViewer({
                 shortcut={["Esc"]}
                 side="bottom"
                 size="icon-lg"
-                tooltip="Close"
+                tooltip={t("common.close")}
                 variant="secondary"
               >
                 <X />
@@ -167,7 +169,7 @@ export function ImageViewer({
                     shortcut={["←"]}
                     side="right"
                     size="icon-lg"
-                    tooltip="Previous"
+                    tooltip={t("viewer.previous")}
                     variant="secondary"
                   >
                     <ChevronLeft />
@@ -178,7 +180,7 @@ export function ImageViewer({
                     shortcut={["→"]}
                     side="left"
                     size="icon-lg"
-                    tooltip="Next"
+                    tooltip={t("viewer.next")}
                     variant="secondary"
                   >
                     <ChevronRight />

@@ -4,10 +4,22 @@ export interface EmojiEntry {
   label: string;
 }
 
+export type EmojiGroupSlug =
+  | "smileys"
+  | "people"
+  | "animals"
+  | "food"
+  | "travel"
+  | "activities"
+  | "objects"
+  | "symbols"
+  | "flags"
+  | "other";
+
 export interface EmojiGroup {
   emojis: EmojiEntry[];
   id: number;
-  name: string;
+  slug: EmojiGroupSlug;
 }
 
 export const DEFAULT_EMOJI = "👍";
@@ -15,16 +27,16 @@ export const DEFAULT_EMOJI = "👍";
 const MAX_EMOJI_VERSION = 15;
 const COMPONENT_GROUP = 2;
 
-const GROUP_NAMES: Record<number, string> = {
-  0: "Smileys & emotion",
-  1: "People & body",
-  3: "Animals & nature",
-  4: "Food & drink",
-  5: "Travel & places",
-  6: "Activities",
-  7: "Objects",
-  8: "Symbols",
-  9: "Flags",
+const GROUP_SLUGS: Record<number, EmojiGroupSlug> = {
+  0: "smileys",
+  1: "people",
+  3: "animals",
+  4: "food",
+  5: "travel",
+  6: "activities",
+  7: "objects",
+  8: "symbols",
+  9: "flags",
 };
 
 interface RawEmoji {
@@ -69,7 +81,7 @@ export function loadEmojiCatalog(): Promise<EmojiGroup[]> {
       loaded = [...groups].map(([id, emojis]) => ({
         emojis,
         id,
-        name: GROUP_NAMES[id] ?? "Other",
+        slug: GROUP_SLUGS[id] ?? "other",
       }));
       return loaded;
     }

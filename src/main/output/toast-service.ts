@@ -9,10 +9,12 @@ const WIDTH = 420;
 const HEIGHT = 140;
 const BOTTOM_GAP = 12;
 const SAFETY_HIDE_MS = 15_000;
+/** "Show in folder" works for this many recent saves. */
+const REVEAL_HISTORY = 20;
 
 class ToastService {
   private window: BrowserWindow | null = null;
-  private readonly mailbox = new Mailbox<ToastMessage>();
+  private mailbox = new Mailbox<ToastMessage>();
   private readonly revealPaths = new Map<number, string>();
   private lastId = 0;
   private safetyTimer: NodeJS.Timeout | null = null;
@@ -26,6 +28,7 @@ class ToastService {
     const id = this.lastId;
     if (revealPath) {
       this.revealPaths.set(id, revealPath);
+      this.revealPaths.delete(id - REVEAL_HISTORY);
     }
 
     const window = this.ensureWindow();
@@ -54,7 +57,13 @@ class ToastService {
     return this.mailbox.next();
   }
 
-  hide() {
+  done(lastShownId: number) {
+    if (lastShownId >= this.lastId) {
+      this.hide();
+    }
+  }
+
+  private hide() {
     if (this.safetyTimer) {
       clearTimeout(this.safetyTimer);
       this.safetyTimer = null;
@@ -93,8 +102,10 @@ class ToastService {
       width: WIDTH,
     });
     window.setAlwaysOnTop(true, "screen-saver");
+    window.webContents.on("render-process-gone", () => window.destroy());
     window.on("closed", () => {
       this.window = null;
+      this.mailbox = new Mailbox();
     });
     loadView(window, VIEWS.toast);
     this.window = window;

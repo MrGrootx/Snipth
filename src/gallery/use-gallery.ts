@@ -6,10 +6,12 @@ import { queryKeys } from "@/utils/query-client";
 
 export type GallerySort = "newest" | "oldest" | "largest" | "name";
 
+const nameCollator = new Intl.Collator(undefined, { numeric: true });
+
 const COMPARE: Record<GallerySort, (a: GalleryItem, b: GalleryItem) => number> =
   {
     largest: (a, b) => b.s - a.s,
-    name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }),
+    name: (a, b) => nameCollator.compare(a.name, b.name),
     newest: (a, b) => b.m - a.m,
     oldest: (a, b) => a.m - b.m,
   };
@@ -30,6 +32,9 @@ export function useGallery() {
 
   const visible = useMemo(() => {
     const needle = deferredQuery.trim().toLowerCase();
+    if (!needle && sort === "newest") {
+      return items;
+    }
     const matching = needle
       ? items.filter((item) => item.name.toLowerCase().includes(needle))
       : items;

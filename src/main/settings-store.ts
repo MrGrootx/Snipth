@@ -21,7 +21,6 @@ function defaultSettings() {
   });
 }
 
-/** Persists user settings as JSON in the app's userData folder. */
 class SettingsStore {
   private current: Settings | null = null;
   private readonly listeners = new Set<SettingsListener>();
@@ -35,6 +34,12 @@ class SettingsStore {
 
   update(patch: SettingsPatch): Settings {
     const previous = this.get();
+    const unchanged = Object.entries(patch).every(
+      ([key, value]) => previous[key as keyof Settings] === value
+    );
+    if (unchanged) {
+      return previous;
+    }
     const next = settingsSchema.parse({ ...previous, ...patch });
 
     this.current = next;
@@ -69,15 +74,11 @@ function writeSettingsFile(settings: Settings) {
   const temp = `${target}.tmp`;
 
   mkdirSync(path.dirname(target), { recursive: true });
-  // Write-then-rename so a crash never leaves a half-written file behind.
   writeFileSync(temp, JSON.stringify(settings, null, 2));
   renameSync(temp, target);
 }
 
-/**
- * Picks the stored values that are still valid, one field at a time, so a
- * single outdated or hand-edited field does not wipe the user's other choices.
- */
+
 function validFields(raw: unknown): SettingsPatch {
   if (typeof raw !== "object" || raw === null) {
     return {};

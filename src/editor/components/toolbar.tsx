@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { TooltipButton } from "@/components/tooltip-button";
 import {
   Popover,
@@ -41,6 +42,7 @@ import {
 import type { Rect, Size } from "@/shared/geometry";
 import { clamp } from "@/shared/geometry";
 import { MAX_STROKE_SIZE, MIN_STROKE_SIZE } from "@/shared/settings";
+import type { EditorState } from "../editor-store";
 import { useEditor, useEditorStore } from "../editor-store";
 import { readRecentEmoji, rememberEmoji } from "../emoji";
 import { EMOJI_FONT_FAMILY } from "../shapes";
@@ -55,38 +57,56 @@ import {
 import type { CaptureActions } from "../use-capture-actions";
 import { EmojiPicker } from "./emoji-picker";
 
-const TOOL_INFO: Record<ToolId, { icon: LucideIcon; label: string }> = {
-  arrow: { icon: MoveUpRight, label: "Arrow" },
-  counter: { icon: Hash, label: "Numbered marker" },
-  ellipse: { icon: Circle, label: "Ellipse" },
-  emoji: { icon: FaceSlightlySmiling, label: "Emoji" },
-  line: { icon: Slash, label: "Line" },
-  marker: { icon: Highlighter, label: "Highlighter" },
-  pen: { icon: Pencil, label: "Pen" },
-  pixelate: { icon: Grid3x3, label: "Pixelate" },
-  rect: { icon: Square, label: "Rectangle" },
-  select: { icon: MousePointer2, label: "Select & move" },
-  text: { icon: Type, label: "Text" },
+const TOOL_ICONS: Record<ToolId, LucideIcon> = {
+  arrow: MoveUpRight,
+  counter: Hash,
+  ellipse: Circle,
+  emoji: FaceSlightlySmiling,
+  line: Slash,
+  marker: Highlighter,
+  pen: Pencil,
+  pixelate: Grid3x3,
+  rect: Square,
+  select: MousePointer2,
+  text: Type,
 };
 
 const SWATCHES = [
-  { color: "#ef4444", name: "Red" },
-  { color: "#f97316", name: "Orange" },
-  { color: "#eab308", name: "Yellow" },
-  { color: "#22c55e", name: "Green" },
-  { color: "#3b82f6", name: "Blue" },
-  { color: "#a855f7", name: "Purple" },
-  { color: "#ffffff", name: "White" },
-  { color: "#111111", name: "Black" },
-];
+  { color: "#ef4444", name: "red" },
+  { color: "#f97316", name: "orange" },
+  { color: "#eab308", name: "yellow" },
+  { color: "#22c55e", name: "green" },
+  { color: "#3b82f6", name: "blue" },
+  { color: "#a855f7", name: "purple" },
+  { color: "#ffffff", name: "white" },
+  { color: "#111111", name: "black" },
+] as const;
+
+function hidesToolbar(state: EditorState) {
+  return (
+    !state.selection ||
+    state.gesture === "selecting" ||
+    state.gesture === "moving" ||
+    state.gesture === "resizing"
+  );
+}
+
+
+function createPlacementSelector() {
+  let last: Rect | null = null;
+  return (state: EditorState) => {
+    if (!hidesToolbar(state)) {
+      last = state.selection;
+    }
+    return last;
+  };
+}
 
 const GAP = 10;
 
 type TooltipSide = ComponentProps<typeof TooltipContent>["side"];
 
-
 const keepFocus = (event: MouseEvent) => event.preventDefault();
-
 
 function placeToolbar(selection: Rect, size: Size, view: Size) {
   const below = selection.y + selection.height + GAP;
@@ -115,9 +135,11 @@ interface ToolbarProps {
 }
 
 export function Toolbar({ actions, modKey, view }: ToolbarProps) {
+  const { t } = useTranslation();
   const store = useEditorStore();
-  const selection = useEditor((state) => state.selection);
-  const gesture = useEditor((state) => state.gesture);
+  const [placementSelector] = useState(createPlacementSelector);
+  const selection = useEditor(placementSelector);
+  const hidden = useEditor(hidesToolbar);
   const tool = useEditor((state) => state.tool);
   const canUndo = useEditor((state) => state.undoStack.length > 0);
   const canRedo = useEditor((state) => state.redoStack.length > 0);
@@ -138,11 +160,6 @@ export function Toolbar({ actions, modKey, view }: ToolbarProps) {
     return () => observer.disconnect();
   }, []);
 
-  const hidden =
-    !selection ||
-    gesture === "selecting" ||
-    gesture === "moving" ||
-    gesture === "resizing";
   const { left, top, tooltipSide } = selection
     ? placeToolbar(selection, size, view)
     : { left: 0, tooltipSide: "bottom" as const, top: 0 };
@@ -173,42 +190,43 @@ export function Toolbar({ actions, modKey, view }: ToolbarProps) {
       style={{ left, top }}
     >
       <Panel>
-        {TOOL_ORDER.map((id) => {
-          const { icon, label } = TOOL_INFO[id];
-          return (
-            <ToolbarButton
-              aria-pressed={tool === id}
-              icon={icon}
-              key={id}
-              onClick={() => store.setTool(id)}
-              shortcut={[TOOL_KEYS[id]]}
-              side={tooltipSide}
-              tooltip={label}
-              variant={tool === id ? "default" : "ghost"}
-            />
-          );
-        })}
+        {TOOL_ORDER.map((id) => (
+          <ToolbarButton
+            aria-pressed={tool === id}
+            icon={TOOL_ICONS[id]}
+            key={id}
+            onClick={() => store.setTool(id)}
+            shortcut={[TOOL_KEYS[id]]}
+            side={tooltipSide}
+            tooltip={t(`editor.tools.${id}`)}
+            variant={tool === id ? "default" : "ghost"}
+          />
+        ))}
         <PanelDivider />
-        {action("Undo", Undo2, () => store.undo(), {
+        {action(t("editor.undo"), Undo2, () => store.undo(), {
           disabled: !canUndo,
           shortcut: [modKey, "Z"],
         })}
-        {action("Redo", Redo2, () => store.redo(), {
+        {action(t("editor.redo"), Redo2, () => store.redo(), {
           disabled: !canRedo,
           shortcut: [modKey, "Shift", "Z"],
         })}
         <PanelDivider />
-        {action("Pin to screen", Pin, actions.pin, {
+        {action(t("shortcuts.pin"), Pin, actions.pin, {
           shortcut: [modKey, "P"],
         })}
-        {action("Save", Save, actions.save, { shortcut: [modKey, "S"] })}
-        {action("Copy", Copy, actions.copy, { shortcut: [modKey, "C"] })}
+        {action(t("editor.save"), Save, actions.save, {
+          shortcut: [modKey, "S"],
+        })}
+        {action(t("editor.copy"), Copy, actions.copy, {
+          shortcut: [modKey, "C"],
+        })}
         <PanelDivider />
-        {action("Cancel", X, actions.cancel, {
+        {action(t("common.cancel"), X, actions.cancel, {
           className: "hover:bg-destructive/15 hover:text-destructive",
           shortcut: ["Esc"],
         })}
-        {action("Copy and close", Check, actions.copy, {
+        {action(t("shortcuts.copy"), Check, actions.copy, {
           shortcut: ["Enter"],
           variant: "default",
         })}
@@ -220,6 +238,7 @@ export function Toolbar({ actions, modKey, view }: ToolbarProps) {
 }
 
 function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
+  const { t } = useTranslation();
   const store = useEditorStore();
   const tool = useEditor((state) => state.tool);
   const brush = useEditor((state) => state.brush);
@@ -237,7 +256,7 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
               onMouseDown={keepFocus}
               side={tooltipSide}
               size="icon"
-              tooltip={name}
+              tooltip={t(`editor.colors.${name}`)}
               variant="ghost"
             >
               <span
@@ -269,9 +288,11 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="flex items-center gap-2 px-2">
-            <span className="text-muted-foreground text-xs">Size</span>
+            <span className="text-muted-foreground text-xs">
+              {t("editor.size")}
+            </span>
             <Slider
-              aria-label="Brush size"
+              aria-label={t("shortcuts.size")}
               className="w-24"
               max={MAX_STROKE_SIZE}
               min={MIN_STROKE_SIZE}
@@ -285,7 +306,7 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
           </div>
         </TooltipTrigger>
         <TooltipContent side={tooltipSide}>
-          Mouse wheel or [ ] also change the size
+          {t("editor.sizeTooltip")}
         </TooltipContent>
       </Tooltip>
 
@@ -295,17 +316,17 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
-                aria-label="Curved"
+                aria-label={t("editor.curved")}
                 onMouseDown={keepFocus}
                 onPressedChange={(curved) => store.setBrush({ curved })}
                 pressed={brush.curved}
               >
                 <Spline />
-                Curved
+                {t("editor.curved")}
               </Toggle>
             </TooltipTrigger>
             <TooltipContent side={tooltipSide}>
-              Drag in an arc and the line follows the curve
+              {t("editor.curvedTooltip")}
             </TooltipContent>
           </Tooltip>
         </>
@@ -317,17 +338,17 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
-                aria-label="Fill shape"
+                aria-label={t("editor.fillLabel")}
                 onMouseDown={keepFocus}
                 onPressedChange={(filled) => store.setBrush({ filled })}
                 pressed={brush.filled}
               >
                 <PaintBucket />
-                Fill
+                {t("editor.fill")}
               </Toggle>
             </TooltipTrigger>
             <TooltipContent side={tooltipSide}>
-              Fill the shape instead of outlining it
+              {t("editor.fillTooltip")}
             </TooltipContent>
           </Tooltip>
         </>
@@ -339,6 +360,7 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
 const QUICK_EMOJI_COUNT = 6;
 
 function EmojiControls({ tooltipSide }: { tooltipSide: TooltipSide }) {
+  const { t } = useTranslation();
   const store = useEditorStore();
   const emoji = useEditor((state) => state.brush.emoji);
   const [open, setOpen] = useState(false);
@@ -361,7 +383,7 @@ function EmojiControls({ tooltipSide }: { tooltipSide: TooltipSide }) {
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>
               <button
-                aria-label="Choose emoji"
+                aria-label={t("emoji.choose")}
                 className="bg-secondary hover:bg-secondary/80 grid h-8 w-11 place-items-center rounded-md text-xl leading-none"
                 style={{ fontFamily: EMOJI_FONT_FAMILY }}
                 type="button"
@@ -370,7 +392,9 @@ function EmojiControls({ tooltipSide }: { tooltipSide: TooltipSide }) {
               </button>
             </PopoverTrigger>
           </TooltipTrigger>
-          <TooltipContent side={tooltipSide}>Choose emoji</TooltipContent>
+          <TooltipContent side={tooltipSide}>
+            {t("emoji.choose")}
+          </TooltipContent>
         </Tooltip>
         <PopoverContent
           className="w-80 animate-none! duration-0"
@@ -389,7 +413,7 @@ function EmojiControls({ tooltipSide }: { tooltipSide: TooltipSide }) {
           side={tooltipSide}
           size="icon"
           style={{ fontFamily: EMOJI_FONT_FAMILY }}
-          tooltip="Recently used"
+          tooltip={t("emoji.recent")}
           variant="ghost"
         >
           {item}
@@ -406,6 +430,7 @@ interface CustomColorPickerProps {
 }
 
 function CustomColorPicker({ color, onChange, side }: CustomColorPickerProps) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -414,7 +439,7 @@ function CustomColorPicker({ color, onChange, side }: CustomColorPickerProps) {
         onClick={() => inputRef.current?.click()}
         side={side}
         size="icon"
-        tooltip="Custom color…"
+        tooltip={t("editor.customColor")}
         variant="ghost"
       >
         <span

@@ -1,21 +1,29 @@
-import { useEffect, useState } from "react";
-import { getPlatform } from "@/actions/app";
+import { useTranslation } from "react-i18next";
 
-export function usePlatform() {
-  const [platform, setPlatform] = useState<string | null>(null);
 
-  useEffect(() => {
-    getPlatform().then(setPlatform);
-  }, []);
+function detectPlatform(): NodeJS.Platform {
+  const name = navigator.platform.toLowerCase();
+  if (name.startsWith("mac")) {
+    return "darwin";
+  }
+  if (name.startsWith("win")) {
+    return "win32";
+  }
+  return "linux";
+}
 
-  return platform;
+const PLATFORM = detectPlatform();
+
+export function usePlatform(): NodeJS.Platform {
+  return PLATFORM;
 }
 
 export function usePlatformLabels() {
-  const isMac = usePlatform() === "darwin";
+  const { t } = useTranslation();
+  const isMac = PLATFORM === "darwin";
   return {
     isMac,
     mod: isMac ? "⌘" : "Ctrl",
-    trash: isMac ? "Trash" : "Recycle Bin",
+    trash: t(isMac ? "common.trash.mac" : "common.trash.win"),
   };
 }

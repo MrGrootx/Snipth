@@ -86,6 +86,10 @@ export class EditorStore {
   }
 
   setPointer(pointer: Point | null) {
+    const current = this.state.pointer;
+    if (current?.x === pointer?.x && current?.y === pointer?.y) {
+      return;
+    }
     this.set({ pointer });
   }
 
@@ -104,7 +108,6 @@ export class EditorStore {
     const { selectedShapeId, shapes } = this.state;
     return shapes.find((shape) => shape.id === selectedShapeId) ?? null;
   }
-
 
   previewShape(id: string, next: Shape, base: Shape[]) {
     this.set({
@@ -262,6 +265,8 @@ export class EditorStore {
   }
 
   undo() {
+    // Finish any open text first, so it can't be re-applied on top later.
+    this.commitText();
     const { undoStack, redoStack, shapes } = this.state;
     const previous = undoStack.at(-1);
     if (!previous) {
@@ -275,6 +280,7 @@ export class EditorStore {
   }
 
   redo() {
+    this.commitText();
     const { undoStack, redoStack, shapes } = this.state;
     const next = redoStack.at(-1);
     if (!next) {

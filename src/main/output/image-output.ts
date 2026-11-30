@@ -1,21 +1,22 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { NativeImage } from "electron";
 import { BrowserWindow, ClipboardItem, clipboard, dialog } from "electron";
 import { formatFileName } from "@/shared/file-name";
 import type { ImageFormat, Settings } from "@/shared/settings";
+import { t } from "../i18n";
+import type { Screenshot } from "./screenshot";
 import { toastService } from "./toast-service";
 
 const JPEG_QUALITY = 92;
 
-export function copyImage(image: NativeImage) {
-  const png = new Blob([new Uint8Array(image.toPNG())], { type: "image/png" });
+export function copyImage(shot: Screenshot) {
+  const png = new Blob([new Uint8Array(shot.png)], { type: "image/png" });
   return clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
 export async function saveImage(
-  image: NativeImage,
+  shot: Screenshot,
   settings: Settings
 ): Promise<string | null> {
   const fileName = `${formatFileName(settings.fileNamePattern)}.${settings.imageFormat}`;
@@ -28,10 +29,7 @@ export async function saveImage(
   }
 
   await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(
-    target,
-    encode(image, formatOf(target, settings.imageFormat))
-  );
+  await writeFile(target, encode(shot, formatOf(target, settings.imageFormat)));
   return target;
 }
 
@@ -55,8 +53,8 @@ export function notify(options: {
   );
 }
 
-function encode(image: NativeImage, format: ImageFormat) {
-  return format === "jpg" ? image.toJPEG(JPEG_QUALITY) : image.toPNG();
+function encode(shot: Screenshot, format: ImageFormat) {
+  return format === "jpg" ? shot.image.toJPEG(JPEG_QUALITY) : shot.png;
 }
 
 function formatOf(filePath: string, fallback: ImageFormat): ImageFormat {
@@ -74,8 +72,8 @@ async function askForPath(defaultPath: string) {
   const options: Electron.SaveDialogOptions = {
     defaultPath,
     filters: [
-      { extensions: ["png"], name: "PNG image" },
-      { extensions: ["jpg", "jpeg"], name: "JPEG image" },
+      { extensions: ["png"], name: t("dialogs.pngImage") },
+      { extensions: ["jpg", "jpeg"], name: t("dialogs.jpegImage") },
     ],
   };
   const parent = BrowserWindow.getFocusedWindow();

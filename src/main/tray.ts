@@ -5,6 +5,7 @@ import templateIconUrl from "@/assets/tray-icon-template.png?inline";
 import { formatAccelerator } from "@/shared/accelerator";
 import { captureService } from "./capture/capture-service";
 import { captureHotkey } from "./hotkey";
+import { t } from "./i18n";
 import { pinService } from "./output/pin-service";
 import { settingsStore } from "./settings-store";
 
@@ -17,7 +18,6 @@ function createIcon() {
     return nativeImage.createFromDataURL(trayIconUrl);
   }
 
-  // A template image is recoloured by macOS to match light/dark menu bars.
   const icon = nativeImage.createFromDataURL(templateIconUrl);
   icon.addRepresentation({ dataURL: templateIcon2xUrl, scaleFactor: 2 });
   icon.setTemplateImage(true);
@@ -35,37 +35,33 @@ function buildMenu(showMainWindow: () => void) {
     {
       click: () => captureService.start(),
       enabled: !captureService.isBusy,
-      label: `Take screenshot${hotkeyLabel}`,
+      label: `${t("tray.capture")}${hotkeyLabel}`,
     },
     { type: "separator" },
     {
       click: () => pinService.closeAll(),
       enabled: pinService.count > 0,
-      label: "Close all pins",
+      label: t("tray.closePins"),
     },
     {
       click: () => shell.openPath(settingsStore.get().saveDirectory),
-      label: "Open screenshots folder",
+      label: t("tray.openFolder"),
     },
-    { click: showMainWindow, label: "Open Sniply" },
+    { click: showMainWindow, label: t("tray.open") },
     { type: "separator" },
-    { click: () => app.quit(), label: "Quit Sniply" },
+    { click: () => app.quit(), label: t("tray.quit") },
   ]);
 }
 
-/** Puts Sniply in the system tray / menu bar so it can live in the background. */
 export function createTray(showMainWindow: () => void) {
   tray = new Tray(createIcon());
-  tray.setToolTip("Sniply");
+  tray.setToolTip(t("appName"));
 
-  // Rebuild on open so labels (hotkey, busy state, pin count) stay current.
   const openMenu = () => tray?.popUpContextMenu(buildMenu(showMainWindow));
   tray.on("right-click", openMenu);
   if (isMac) {
     tray.on("click", openMenu);
   } else {
-    // On Windows a left click on a tray icon conventionally triggers the
-    // main action.
     tray.on("click", () => captureService.start());
   }
 

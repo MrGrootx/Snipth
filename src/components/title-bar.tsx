@@ -34,7 +34,6 @@ export function TitleBar() {
     <header
       className={cn(
         "draglayer bg-background flex h-10 shrink-0 items-center gap-4 border-b pr-0 select-none",
-        // macOS draws its traffic lights in the top-left corner.
         isMac ? "pl-20" : "pl-3"
       )}
     >
@@ -42,7 +41,9 @@ export function TitleBar() {
         <img alt="" className="size-5" height={20} src={iconUrl} width={20} />
         <span className="text-sm font-semibold">{t("appName")}</span>
         {version ? (
-          <span className="text-muted-foreground text-xs">v{version}</span>
+          <span className="text-muted-foreground text-xs">
+            {t("common.version", { version })}
+          </span>
         ) : null}
       </div>
 

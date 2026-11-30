@@ -1,9 +1,11 @@
 import type { KeyboardEvent } from "react";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useEditor, useEditorStore } from "../editor-store";
 import { metrics, TEXT_FONT_FAMILY, TEXT_LINE_HEIGHT } from "../shapes";
 
 export function TextBox() {
+  const { t } = useTranslation();
   const store = useEditorStore();
   const draft = useEditor((state) => state.textDraft);
   const brush = useEditor((state) => state.brush);
@@ -35,13 +37,13 @@ export function TextBox() {
 
   return (
     <textarea
-      aria-label="Annotation text"
+      aria-label={t("editor.textLabel")}
       className="outline-primary absolute m-0 resize-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre outline-1 outline-dashed placeholder:text-white/40"
       onBlur={() => store.commitText()}
       onChange={(event) => store.setTextValue(event.target.value)}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => event.stopPropagation()}
-      placeholder="Type…"
+      placeholder={t("editor.textPlaceholder")}
       ref={fieldRef}
       rows={1}
       spellCheck={false}

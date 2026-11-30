@@ -2,6 +2,7 @@ import type { Range } from "@tanstack/react-virtual";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { Search } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { EmojiPickerSkeleton } from "@/components/loading-skeletons";
 import { TooltipButton } from "@/components/tooltip-button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +74,7 @@ function toRows(sections: readonly Section[]) {
 }
 
 export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
+  const { t } = useTranslation();
   const [groups, setGroups] = useState(loadedEmojiCatalog);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -96,8 +98,8 @@ export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
         ...toRows([
           {
             emojis: results,
-            emptyText: "No emoji found.",
-            title: `Results for “${deferredQuery.trim()}”`,
+            emptyText: t("emoji.empty"),
+            title: t("emoji.results", { query: deferredQuery.trim() }),
           },
         ]),
       };
@@ -111,19 +113,22 @@ export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
                 keywords: "",
                 label: emoji,
               })),
-              title: "Recently used",
+              title: t("emoji.recent"),
             },
           ]
         : [];
     const flat = toRows([
       ...recentSection,
-      ...groups.map((group) => ({ emojis: group.emojis, title: group.name })),
+      ...groups.map((group) => ({
+        emojis: group.emojis,
+        title: t(`emoji.groups.${group.slug}`),
+      })),
     ]);
     return {
       ...flat,
       groupHeaders: flat.headerIndexes.slice(recentSection.length),
     };
-  }, [groups, needle, deferredQuery, recent]);
+  }, [groups, needle, deferredQuery, recent, t]);
 
   if (!groups) {
     return <EmojiPickerSkeleton />;
@@ -134,11 +139,11 @@ export function EmojiPicker({ onPick, recent }: EmojiPickerProps) {
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
         <Input
-          aria-label="Search emoji"
+          aria-label={t("emoji.searchLabel")}
           autoFocus
           className="h-8 pl-8"
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search emoji…"
+          placeholder={t("emoji.searchPlaceholder")}
           value={query}
         />
       </div>
@@ -173,6 +178,7 @@ function EmojiList({
   rows,
   showTabs,
 }: EmojiListProps) {
+  const { t } = useTranslation();
   const viewportRef = useRef<HTMLDivElement>(null);
   const headerFor = (index: number) =>
     headerIndexes.findLast((header) => header <= index) ?? 0;
@@ -209,7 +215,7 @@ function EmojiList({
               }
               size="icon"
               style={{ fontFamily: EMOJI_FONT_FAMILY }}
-              tooltip={group.name}
+              tooltip={t(`emoji.groups.${group.slug}`)}
               variant="ghost"
             >
               {group.emojis[0]?.emoji}

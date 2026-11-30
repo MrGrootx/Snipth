@@ -347,30 +347,37 @@ function drawCounter(ctx: CanvasRenderingContext2D, shape: CounterShape) {
   ctx.fillText(String(shape.value), x, y + radius * 0.05);
 }
 
-let scratch: HTMLCanvasElement | null = null;
+interface PixelCache {
+  canvas: HTMLCanvasElement;
+  image: CanvasImageSource;
+  scale: number;
+}
 
-function drawPixelate(
-  ctx: CanvasRenderingContext2D,
+
+const pixelCache = new WeakMap<PixelateShape, PixelCache>();
+
+function pixelsFor(
   shape: PixelateShape,
+  rect: { height: number; width: number; x: number; y: number },
   source: PixelSource
 ) {
-  const rect = rectFromPoints(shape.from, shape.to);
-  if (rect.width < 1 || rect.height < 1) {
-    return;
+  const cached = pixelCache.get(shape);
+  if (
+    cached &&
+    cached.image === source.image &&
+    cached.scale === source.scale
+  ) {
+    return cached.canvas;
   }
 
   const block = metrics.pixelBlock(shape.size);
-  const columns = Math.max(1, Math.ceil(rect.width / block));
-  const rows = Math.max(1, Math.ceil(rect.height / block));
-
-  scratch ??= document.createElement("canvas");
-  scratch.width = columns;
-  scratch.height = rows;
-  const tiny = scratch.getContext("2d");
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.ceil(rect.width / block));
+  canvas.height = Math.max(1, Math.ceil(rect.height / block));
+  const tiny = canvas.getContext("2d");
   if (!tiny) {
-    return;
+    return null;
   }
-
   tiny.imageSmoothingEnabled = true;
   tiny.imageSmoothingQuality = "high";
   tiny.drawImage(
@@ -381,17 +388,33 @@ function drawPixelate(
     rect.height * source.scale,
     0,
     0,
-    columns,
-    rows
+    canvas.width,
+    canvas.height
   );
+  pixelCache.set(shape, { canvas, image: source.image, scale: source.scale });
+  return canvas;
+}
 
+function drawPixelate(
+  ctx: CanvasRenderingContext2D,
+  shape: PixelateShape,
+  source: PixelSource
+) {
+  const rect = rectFromPoints(shape.from, shape.to);
+  if (rect.width < 1 || rect.height < 1) {
+    return;
+  }
+  const pixels = pixelsFor(shape, rect, source);
+  if (!pixels) {
+    return;
+  }
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
-    scratch,
+    pixels,
     0,
     0,
-    columns,
-    rows,
+    pixels.width,
+    pixels.height,
     rect.x,
     rect.y,
     rect.width,

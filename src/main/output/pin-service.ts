@@ -1,11 +1,13 @@
-import type { NativeImage, WebContents } from "electron";
+import type { WebContents } from "electron";
 import { BrowserWindow, Menu } from "electron";
 import { VIEWS } from "@/shared/capture";
 import type { Point, Rect, Size } from "@/shared/geometry";
 import { clamp } from "@/shared/geometry";
 import { appIcon } from "../app-icon";
+import { t } from "../i18n";
 import { loadView, secureWebPreferences } from "../renderer-url";
 import { deliverToClipboard, deliverToDisk } from "./deliver";
+import type { Screenshot } from "./screenshot";
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 5;
@@ -14,7 +16,7 @@ const OPACITY_LEVELS = [1, 0.8, 0.6, 0.4] as const;
 
 interface Pin {
   baseSize: Size;
-  image: NativeImage;
+  image: Screenshot;
   window: BrowserWindow;
   zoom: number;
 }
@@ -22,7 +24,7 @@ interface Pin {
 class PinService {
   private readonly pins = new Map<number, Pin>();
 
-  open(image: NativeImage, screenRect: Rect) {
+  open(image: Screenshot, screenRect: Rect) {
     const baseSize = {
       height: Math.max(1, Math.round(screenRect.height)),
       width: Math.max(1, Math.round(screenRect.width)),
@@ -55,7 +57,7 @@ class PinService {
   }
 
   imageFor(sender: WebContents) {
-    return this.require(sender).image.toDataURL();
+    return this.require(sender).image.dataUrl;
   }
 
   moveTo(sender: WebContents, position: Point) {
@@ -96,16 +98,16 @@ class PinService {
     const opacity = pin.window.getOpacity();
 
     Menu.buildFromTemplate([
-      { click: () => deliverToClipboard(pin.image), label: "Copy" },
-      { click: () => deliverToDisk(pin.image), label: "Save" },
+      { click: () => deliverToClipboard(pin.image), label: t("pin.menu.copy") },
+      { click: () => deliverToDisk(pin.image), label: t("pin.menu.save") },
       { type: "separator" },
       {
         click: () => this.resetZoom(sender),
         enabled: pin.zoom !== 1,
-        label: `Reset zoom (${Math.round(pin.zoom * 100)}%)`,
+        label: t("pin.menu.resetZoom", { percent: Math.round(pin.zoom * 100) }),
       },
       {
-        label: "Opacity",
+        label: t("pin.menu.opacity"),
         submenu: OPACITY_LEVELS.map((level) => ({
           checked: Math.abs(opacity - level) < 0.01,
           click: () => pin.window.setOpacity(level),
@@ -114,7 +116,7 @@ class PinService {
         })),
       },
       { type: "separator" },
-      { click: () => pin.window.close(), label: "Close pin" },
+      { click: () => pin.window.close(), label: t("pin.menu.close") },
     ]).popup({ window: pin.window });
   }
 

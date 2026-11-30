@@ -37,7 +37,6 @@ function cursorFor(handle: ShapeHandle) {
   }
 }
 
-
 export function ShapeHandles() {
   const shape = useEditor(
     (state) =>

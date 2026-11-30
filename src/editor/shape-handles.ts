@@ -149,7 +149,6 @@ function sizeReaching(shape: ScalableShape, point: Point) {
   }
 }
 
-
 export function resizeShape(
   shape: Shape,
   handle: ShapeHandle,
