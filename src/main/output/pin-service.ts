@@ -19,7 +19,6 @@ interface Pin {
   zoom: number;
 }
 
-
 class PinService {
   private readonly pins = new Map<number, Pin>();
 

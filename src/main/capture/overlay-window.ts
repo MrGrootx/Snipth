@@ -6,7 +6,6 @@ import { loadView, secureWebPreferences } from "../renderer-url";
 
 const isMac = process.platform === "darwin";
 
-
 export function createOverlayWindow(display: Display) {
   const window = new BrowserWindow({
     ...display.bounds,

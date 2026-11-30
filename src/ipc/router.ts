@@ -6,6 +6,7 @@ import { settings } from "./settings";
 import { shell } from "./shell";
 import { shortcuts } from "./shortcuts";
 import { theme } from "./theme";
+import { toast } from "./toast";
 import { window } from "./window";
 
 export const router = {
@@ -17,5 +18,6 @@ export const router = {
   shell,
   shortcuts,
   theme,
+  toast,
   window,
 };

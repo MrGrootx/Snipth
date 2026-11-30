@@ -5,6 +5,7 @@ export const VIEWS = {
   editor: "editor",
   main: "main",
   pin: "pin",
+  toast: "toast",
 } as const;
 
 export type View = (typeof VIEWS)[keyof typeof VIEWS];

@@ -61,23 +61,31 @@ function plainShortcuts(
   const nudge = (event: KeyboardEvent) => {
     const { selection } = store.getState();
     const direction = ARROWS[event.key];
-    if (selection && direction) {
-      const step = event.shiftKey ? 10 : 1;
-      store.setSelection(
-        moveRect(
-          selection,
-          { x: direction.x * step, y: direction.y * step },
-          view
-        )
-      );
+    if (!(selection && direction)) {
+      return;
+    }
+    const step = event.shiftKey ? 10 : 1;
+    const delta = { x: direction.x * step, y: direction.y * step };
+    if (!store.nudgeSelectedShape(delta)) {
+      store.setSelection(moveRect(selection, delta, view));
     }
   };
+
+  const deleteShape = () => store.deleteSelectedShape();
 
   const shortcuts: Record<string, Shortcut> = {
     "[": () => store.adjustBrushSize(-1),
     "]": () => store.adjustBrushSize(1),
+    backspace: deleteShape,
+    delete: deleteShape,
     enter: actions.copy,
-    escape: actions.cancel,
+    escape: () => {
+      if (store.getState().selectedShapeId) {
+        store.selectShape(null);
+      } else {
+        actions.cancel();
+      }
+    },
   };
   for (const arrow of Object.keys(ARROWS)) {
     shortcuts[arrow.toLowerCase()] = nudge;

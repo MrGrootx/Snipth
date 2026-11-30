@@ -9,7 +9,7 @@
 ## Features
 
 - **Capture any area.** Press your shortcut, drag over the part of the screen you want, then copy, save or pin it.
-- **Annotate before you share.** Pen, highlighter, lines, straight or curved arrows, rectangles, ellipses, text, numbered markers, emoji and pixelate.
+- **Annotate before you share.** Pen, highlighter, lines, straight or curved arrows, rectangles, ellipses, text, numbered markers, emoji and pixelate. Everything you add can be moved or deleted afterwards.
 - **Your shortcut.** Pick any key combination, or let Sniply take over Win+Shift+S instead of the Snipping Tool.
 - **Gallery.** Browse, search, sort and delete your screenshots. It stays smooth even with tens of thousands of files.
 - **Pin to screen.** Keep a capture floating on top of other windows while you work.
@@ -22,24 +22,27 @@ The installer isn't code-signed yet, so Windows SmartScreen may show "Windows pr
 
 ## Editor shortcuts
 
-| Key                 | Action                                |
-| ------------------- | ------------------------------------- |
-| `V`                 | Select / move the capture area        |
-| `P` / `M`           | Pen / highlighter                     |
-| `L` / `A`           | Line / arrow                          |
-| `R` / `E`           | Rectangle / ellipse                   |
-| `T`                 | Text                                  |
-| `N`                 | Numbered marker                       |
-| `J`                 | Emoji                                 |
-| `B`                 | Pixelate                              |
-| `[` / `]`           | Smaller / bigger brush                |
-| Arrow keys          | Nudge the capture area (Shift: 10 px) |
-| `Ctrl+A`            | Select the whole screen               |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / redo                           |
-| `Ctrl+C` or `Enter` | Copy and close                        |
-| `Ctrl+S`            | Save                                  |
-| `Ctrl+P`            | Pin to screen                         |
-| `Esc`               | Cancel                                |
+| Key                    | Action                                                            |
+| ---------------------- | ----------------------------------------------------------------- |
+| `V`                    | Select: drag an annotation to move it, or the capture area        |
+| `P` / `M`              | Pen / highlighter                                                 |
+| `L` / `A`              | Line / arrow                                                      |
+| `R` / `E`              | Rectangle / ellipse                                               |
+| `T`                    | Text                                                              |
+| `N`                    | Numbered marker                                                   |
+| `J`                    | Emoji                                                             |
+| `B`                    | Pixelate                                                          |
+| `[` / `]`              | Smaller / bigger brush                                            |
+| Arrow keys             | Nudge the selected annotation, or the capture area (Shift: 10 px) |
+| `Delete` / `Backspace` | Delete the selected annotation                                    |
+| `Ctrl+A`               | Select the whole screen                                           |
+| `Ctrl+Z` / `Ctrl+Y`    | Undo / redo                                                       |
+| `Ctrl+C` or `Enter`    | Copy and close                                                    |
+| `Ctrl+S`               | Save                                                              |
+| `Ctrl+P`               | Pin to screen                                                     |
+| `Esc`                  | Deselect the annotation, then cancel                              |
+
+With the emoji, number or text tool, drag one you've already placed to move it.
 
 ## Development
 

@@ -4,7 +4,6 @@ import appIconUrl from "@/assets/app-icon.png?inline";
 
 let icon: NativeImage | undefined;
 
-
 export function appIcon() {
   icon ??= nativeImage.createFromDataURL(appIconUrl);
   return icon;

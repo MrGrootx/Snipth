@@ -165,7 +165,6 @@ interface EmojiListProps {
   showTabs: boolean;
 }
 
-
 function EmojiList({
   groupHeaders,
   groups,

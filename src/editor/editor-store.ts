@@ -2,14 +2,31 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import type { Point, Rect } from "@/shared/geometry";
 import { clamp } from "@/shared/geometry";
 import { MAX_STROKE_SIZE, MIN_STROKE_SIZE } from "@/shared/settings";
+import { translateShape } from "./shape-geometry";
 import type { Shape } from "./shapes";
 import type { Brush, ToolId } from "./tools";
 import { finalizeShape, isWorthKeeping, newShapeId } from "./tools";
 
-export type Gesture = "none" | "selecting" | "moving" | "resizing" | "drawing";
+export type Gesture =
+  | "none"
+  | "selecting"
+  | "moving"
+  | "resizing"
+  | "drawing"
+  | "moving-shape"
+  | "resizing-shape";
+
+export interface TextEdit {
+  base: Shape[];
+  color: string;
+  id: string;
+  index: number;
+  size: number;
+}
 
 export interface TextDraft {
   at: Point;
+  edit?: TextEdit;
   value: string;
 }
 
@@ -19,6 +36,7 @@ export interface EditorState {
   gesture: Gesture;
   pointer: Point | null;
   redoStack: Shape[][];
+  selectedShapeId: string | null;
   selection: Rect | null;
   shapes: Shape[];
   textDraft: TextDraft | null;
@@ -41,6 +59,7 @@ export class EditorStore {
       gesture: "none",
       pointer: null,
       redoStack: [],
+      selectedShapeId: null,
       selection: null,
       shapes: [],
       textDraft: null,
@@ -72,7 +91,65 @@ export class EditorStore {
 
   setTool(tool: ToolId) {
     this.commitText();
-    this.set({ tool });
+    this.set({ selectedShapeId: null, tool });
+  }
+
+  selectShape(id: string | null) {
+    if (id !== this.state.selectedShapeId) {
+      this.set({ selectedShapeId: id });
+    }
+  }
+
+  selectedShape() {
+    const { selectedShapeId, shapes } = this.state;
+    return shapes.find((shape) => shape.id === selectedShapeId) ?? null;
+  }
+
+
+  previewShape(id: string, next: Shape, base: Shape[]) {
+    this.set({
+      shapes: base.map((shape) => (shape.id === id ? next : shape)),
+    });
+  }
+
+  previewShapeMove(id: string, delta: Point, base: Shape[]) {
+    const shape = base.find((item) => item.id === id);
+    if (shape) {
+      this.previewShape(id, translateShape(shape, delta), base);
+    }
+  }
+
+  finishShapeEdit(base: Shape[]) {
+    const { shapes, undoStack } = this.state;
+    if (shapes !== base) {
+      this.set({ redoStack: [], undoStack: [...undoStack, base] });
+    }
+  }
+
+  nudgeSelectedShape(delta: Point) {
+    const shape = this.selectedShape();
+    if (!shape) {
+      return false;
+    }
+    const base = this.state.shapes;
+    this.previewShapeMove(shape.id, delta, base);
+    this.finishShapeEdit(base);
+    return true;
+  }
+
+  deleteSelectedShape() {
+    const { selectedShapeId, shapes, undoStack } = this.state;
+    const next = shapes.filter((shape) => shape.id !== selectedShapeId);
+    if (next.length === shapes.length) {
+      return false;
+    }
+    this.set({
+      redoStack: [],
+      selectedShapeId: null,
+      shapes: next,
+      undoStack: [...undoStack, shapes],
+    });
+    return true;
   }
 
   setBrush(patch: Partial<Brush>) {
@@ -117,6 +194,25 @@ export class EditorStore {
     }
   }
 
+  editText(id: string) {
+    this.commitText();
+    const { shapes } = this.state;
+    const index = shapes.findIndex((item) => item.id === id);
+    const shape = shapes[index];
+    if (shape?.kind !== "text") {
+      return;
+    }
+    this.set({
+      selectedShapeId: null,
+      shapes: shapes.filter((item) => item.id !== id),
+      textDraft: {
+        at: shape.at,
+        edit: { base: shapes, color: shape.color, id, index, size: shape.size },
+        value: shape.text,
+      },
+    });
+  }
+
   commitText() {
     const { textDraft, brush } = this.state;
     if (!textDraft) {
@@ -124,21 +220,45 @@ export class EditorStore {
     }
 
     this.set({ textDraft: null });
+    const { edit } = textDraft;
     const shape: Shape = {
       at: textDraft.at,
-      color: brush.color,
-      id: newShapeId(),
+      color: edit?.color ?? brush.color,
+      id: edit?.id ?? newShapeId(),
       kind: "text",
-      size: brush.size,
+      size: edit?.size ?? brush.size,
       text: textDraft.value.replace(TRAILING_WHITESPACE, ""),
     };
-    if (isWorthKeeping(shape)) {
+    if (edit) {
+      this.finishTextEdit(edit, shape);
+    } else if (isWorthKeeping(shape)) {
       this.pushShape(shape);
     }
   }
 
   cancelText() {
-    this.set({ textDraft: null });
+    const edit = this.state.textDraft?.edit;
+    this.set({ textDraft: null, ...(edit ? { shapes: edit.base } : {}) });
+  }
+
+  private finishTextEdit(edit: TextEdit, shape: Shape) {
+    const original = edit.base[edit.index];
+    if (
+      original?.kind === "text" &&
+      shape.kind === "text" &&
+      original.text === shape.text
+    ) {
+      this.set({ shapes: edit.base });
+      return;
+    }
+    const shapes = isWorthKeeping(shape)
+      ? edit.base.map((item) => (item.id === edit.id ? shape : item))
+      : edit.base.filter((item) => item.id !== edit.id);
+    this.set({
+      redoStack: [],
+      shapes,
+      undoStack: [...this.state.undoStack, edit.base],
+    });
   }
 
   undo() {
@@ -177,6 +297,7 @@ export class EditorStore {
     const { shapes, undoStack } = this.state;
     this.set({
       redoStack: [],
+      selectedShapeId: null,
       shapes: [...shapes, shape],
       undoStack: [...undoStack, shapes],
     });

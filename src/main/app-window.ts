@@ -27,7 +27,6 @@ function createMainWindow() {
     width: 1080,
   });
 
-
   window.on("close", (event) => {
     if (!quitting) {
       event.preventDefault();

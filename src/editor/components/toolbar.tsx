@@ -4,7 +4,6 @@ import {
   Check,
   Circle,
   Copy,
-  Download,
   FaceSlightlySmiling,
   Grid3x3,
   Hash,
@@ -15,6 +14,7 @@ import {
   Pencil,
   Pin,
   Redo2,
+  Save,
   Slash,
   Spline,
   Square,
@@ -65,7 +65,7 @@ const TOOL_INFO: Record<ToolId, { icon: LucideIcon; label: string }> = {
   pen: { icon: Pencil, label: "Pen" },
   pixelate: { icon: Grid3x3, label: "Pixelate" },
   rect: { icon: Square, label: "Rectangle" },
-  select: { icon: MousePointer2, label: "Move & resize selection" },
+  select: { icon: MousePointer2, label: "Select & move" },
   text: { icon: Type, label: "Text" },
 };
 
@@ -84,16 +84,10 @@ const GAP = 10;
 
 type TooltipSide = ComponentProps<typeof TooltipContent>["side"];
 
-/**
- * Stops buttons from taking focus on click, so Enter/Space keep acting as
- * editor shortcuts and an open text box stays focused while restyling it.
- */
+
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/**
- * Places the toolbar below the selection, else above it, else inside it.
- * Tooltips open away from the selection so they never cover the capture.
- */
+
 function placeToolbar(selection: Rect, size: Size, view: Size) {
   const below = selection.y + selection.height + GAP;
   const above = selection.y - GAP - size.height;
@@ -144,8 +138,6 @@ export function Toolbar({ actions, modKey, view }: ToolbarProps) {
     return () => observer.disconnect();
   }, []);
 
-  // Step aside only while the selection itself is being changed; drawing
-  // leaves the toolbar alone so quick clicks (markers, dots) never flicker.
   const hidden =
     !selection ||
     gesture === "selecting" ||
@@ -176,7 +168,6 @@ export function Toolbar({ actions, modKey, view }: ToolbarProps) {
         "absolute flex flex-col items-center gap-1.5 transition-opacity duration-100",
         hidden && "pointer-events-none opacity-0"
       )}
-      // Clicks on the toolbar must not start a new selection or shape.
       onPointerDown={(event) => event.stopPropagation()}
       ref={panelRef}
       style={{ left, top }}
@@ -210,7 +201,7 @@ export function Toolbar({ actions, modKey, view }: ToolbarProps) {
         {action("Pin to screen", Pin, actions.pin, {
           shortcut: [modKey, "P"],
         })}
-        {action("Save", Download, actions.save, { shortcut: [modKey, "S"] })}
+        {action("Save", Save, actions.save, { shortcut: [modKey, "S"] })}
         {action("Copy", Copy, actions.copy, { shortcut: [modKey, "C"] })}
         <PanelDivider />
         {action("Cancel", X, actions.cancel, {

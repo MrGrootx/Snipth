@@ -1,6 +1,7 @@
 import { app, globalShortcut, ipcMain } from "electron";
 import started from "electron-squirrel-startup";
 import { IPC_CHANNELS, inDevelopment } from "./constants";
+import { applyAppIdentity } from "./main/app-identity";
 import { showMainWindow } from "./main/app-window";
 import { captureService } from "./main/capture/capture-service";
 import {
@@ -8,6 +9,7 @@ import {
   registerGalleryScheme,
 } from "./main/gallery/gallery-protocol";
 import { captureHotkey } from "./main/hotkey";
+import { toastService } from "./main/output/toast-service";
 import { settingsStore } from "./main/settings-store";
 import { snipShortcut } from "./main/shortcuts/snip-shortcut";
 import { createTray } from "./main/tray";
@@ -70,9 +72,7 @@ async function installDevTools() {
 function start() {
   registerGalleryScheme();
 
-  app.setAppUserModelId(
-    app.isPackaged ? "com.squirrel.Sniply.Sniply" : "com.sniply.app"
-  );
+  applyAppIdentity();
 
   app.on("second-instance", () => showMainWindow());
 
@@ -86,6 +86,7 @@ function start() {
 
       createTray(showMainWindow);
       captureService.prepare();
+      toastService.prepare();
       if (!launchedAtLogin()) {
         showMainWindow();
       }

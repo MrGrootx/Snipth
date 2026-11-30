@@ -10,6 +10,7 @@ import { EditorView } from "./editor/editor-view";
 import { PinView } from "./pin/pin-view";
 import type { View } from "./shared/capture";
 import { VIEWS } from "./shared/capture";
+import { ToastView } from "./toast/toast-view";
 import { queryClient } from "./utils/query-client";
 import { router } from "./utils/routes";
 import "./localization/i18n";
@@ -42,6 +43,8 @@ function Root() {
       return <EditorView />;
     case VIEWS.pin:
       return <PinView />;
+    case VIEWS.toast:
+      return <ToastView />;
     default:
       return <MainApp />;
   }

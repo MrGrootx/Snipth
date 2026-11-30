@@ -12,6 +12,7 @@ import { AnnotationCanvas } from "./components/annotation-canvas";
 import { CaptureHint } from "./components/capture-hint";
 import { Magnifier } from "./components/magnifier";
 import { SelectionFrame } from "./components/selection-frame";
+import { ShapeHandles } from "./components/shape-handles";
 import { TextBox } from "./components/text-box";
 import { Toolbar } from "./components/toolbar";
 import { EditorStore, EditorStoreContext, useEditor } from "./editor-store";
@@ -24,7 +25,7 @@ import {
 import { EMOJI_FONT_FAMILY } from "./shapes";
 import { useCaptureActions } from "./use-capture-actions";
 import { useKeyboardShortcuts } from "./use-keyboard-shortcuts";
-import { usePointerControls } from "./use-pointer-controls";
+import { movableShapeAt, usePointerControls } from "./use-pointer-controls";
 
 interface Session {
   frame: CaptureFrame;
@@ -53,7 +54,6 @@ async function createSession(frame: CaptureFrame): Promise<Session> {
 
 export function EditorView() {
   const [session, setSession] = useState<Session | null>(null);
-
 
   useEffect(() => {
     let stopWarming: () => void = () => undefined;
@@ -164,6 +164,7 @@ function Editor({
       />
       <AnnotationCanvas image={image} view={view} />
       <SelectionFrame pixelScale={pixelScale} />
+      <ShapeHandles />
       <TextBox />
       {frame.showMagnifier ? <Magnifier image={image} view={view} /> : null}
       <CaptureHint modKey={modKey} />
@@ -181,9 +182,19 @@ function useCursor() {
       state.pointer !== null &&
       containsPoint(state.selection, state.pointer)
   );
+  const overMovableShape = useEditor(
+    (state) =>
+      state.selection !== null &&
+      state.pointer !== null &&
+      containsPoint(state.selection, state.pointer) &&
+      movableShapeAt(state.shapes, state.tool, state.pointer) !== null
+  );
 
-  if (gesture === "moving") {
+  if (gesture === "moving" || gesture === "moving-shape") {
     return "grabbing";
+  }
+  if (overMovableShape && gesture === "none") {
+    return "move";
   }
   if (tool === "text" && overSelection) {
     return "text";

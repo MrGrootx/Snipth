@@ -10,35 +10,59 @@ import {
 } from "@/shared/geometry";
 import type { EditorStore, Gesture } from "./editor-store";
 import { useEditorStore } from "./editor-store";
+import { shapeAt } from "./shape-geometry";
+import type { ShapeHandle } from "./shape-handles";
+import { resizeShape, shapeHandles } from "./shape-handles";
+import type { Shape } from "./shapes";
+import type { ToolId } from "./tools";
 import { extendShape, startShape } from "./tools";
 
-/** Selections smaller than this (in either direction) count as a click. */
 const MIN_SELECTION = 4;
-/**
- * How far the pointer must travel before a press becomes a drag. Below it,
- * a press is just a click and changes nothing on screen, so clicks never
- * make the toolbar or the selection flicker.
- */
 const DRAG_THRESHOLD = 3;
 
 type DragKind =
   | { kind: "select"; previous: Rect | null }
   | { kind: "move"; start: Rect }
   | { kind: "resize"; handle: Handle; start: Rect }
-  | { kind: "draw" };
+  | { kind: "draw" }
+  | { base: Shape[]; id: string; kind: "move-shape" }
+  | {
+      base: Shape[];
+      handle: ShapeHandle;
+      kind: "resize-shape";
+      start: Shape;
+    };
 
 type Drag = DragKind & {
   origin: Point;
-  /** Whether the pointer has moved past `DRAG_THRESHOLD` yet. */
   started: boolean;
 };
 
 const GESTURE_OF: Record<Drag["kind"], Gesture> = {
   draw: "drawing",
   move: "moving",
+  "move-shape": "moving-shape",
   resize: "resizing",
+  "resize-shape": "resizing-shape",
   select: "selecting",
 };
+
+const STAMP_TOOLS = new Set<ToolId>(["counter", "emoji", "text"]);
+
+
+export function movableShapeAt(
+  shapes: readonly Shape[],
+  tool: ToolId,
+  point: Point
+) {
+  if (tool === "select") {
+    return shapeAt(shapes, point);
+  }
+  if (STAMP_TOOLS.has(tool)) {
+    return shapeAt(shapes, point, (shape) => shape.kind === tool);
+  }
+  return null;
+}
 
 function pointOf(event: PointerEvent, view: Size) {
   return clampPoint({ x: event.clientX, y: event.clientY }, view);
@@ -49,21 +73,58 @@ function handleUnder(target: EventTarget) {
   return element?.dataset.handle as Handle | undefined;
 }
 
-/**
- * Decides what a left press at `point` may start. Only drawing changes state
- * right away (so a click can place a marker or a dot); everything else waits
- * for the pointer to move. Returns `null` when the press starts no drag.
- */
+function shapeHandleUnder(store: EditorStore, target: EventTarget) {
+  const element = (target as Element).closest<HTMLElement>(
+    "[data-shape-handle]"
+  );
+  const shape = store.selectedShape();
+  if (!(element && shape)) {
+    return null;
+  }
+  const placed = shapeHandles(shape)[Number(element.dataset.shapeHandle)];
+  return placed ? { handle: placed.handle, shape } : null;
+}
+
+const TEXT_EDIT_TOOLS = new Set<ToolId>(["select", "text"]);
+
+
 function planDrag(
   store: EditorStore,
   point: Point,
-  handle: Handle | undefined
+  target: EventTarget,
+  clicks: number
 ): DragKind | null {
-  const { brush, selection, tool } = store.getState();
+  const { brush, selection, shapes, tool } = store.getState();
 
+  const shapeHandle = shapeHandleUnder(store, target);
+  if (shapeHandle) {
+    return {
+      base: shapes,
+      handle: shapeHandle.handle,
+      kind: "resize-shape",
+      start: shapeHandle.shape,
+    };
+  }
+  const handle = handleUnder(target);
   if (handle && selection) {
     return { handle, kind: "resize", start: selection };
   }
+  if (clicks >= 2 && TEXT_EDIT_TOOLS.has(tool)) {
+    const text = shapeAt(shapes, point, (item) => item.kind === "text");
+    if (text) {
+      store.editText(text.id);
+      return null;
+    }
+  }
+  const shape =
+    selection && containsPoint(selection, point)
+      ? movableShapeAt(shapes, tool, point)
+      : null;
+  if (shape) {
+    store.selectShape(shape.id);
+    return { base: shapes, id: shape.id, kind: "move-shape" };
+  }
+  store.selectShape(null);
   if (!selection || (tool === "select" && !containsPoint(selection, point))) {
     return { kind: "select", previous: selection };
   }
@@ -79,7 +140,6 @@ function planDrag(
   return { kind: "draw" };
 }
 
-/** Applies a drag that is under way to the store. */
 function applyDrag(
   store: EditorStore,
   drag: Drag,
@@ -106,15 +166,26 @@ function applyDrag(
     case "draw":
       store.updateDraft((shape) => extendShape(shape, point, constrain));
       break;
+    case "move-shape":
+      store.previewShapeMove(
+        drag.id,
+        { x: point.x - drag.origin.x, y: point.y - drag.origin.y },
+        drag.base
+      );
+      break;
+    case "resize-shape":
+      store.previewShape(
+        drag.start.id,
+        resizeShape(drag.start, drag.handle, point),
+        drag.base
+      );
+      break;
     default:
       break;
   }
 }
 
-/**
- * Turns pointer input on the overlay into selection and drawing gestures.
- * Returns props to spread on the overlay's root element.
- */
+
 export function usePointerControls(view: Size, onCancel: () => void) {
   const store = useEditorStore();
   const drag = useRef<Drag | null>(null);
@@ -122,24 +193,21 @@ export function usePointerControls(view: Size, onCancel: () => void) {
   const begin = (event: PointerEvent<HTMLElement>) => {
     const { selection, textDraft } = store.getState();
     if (event.button === 2 && !selection) {
-      // Right-click with nothing selected backs out, like Escape.
       onCancel();
       return;
     }
     if (event.button !== 0) {
       return;
     }
-    // Keeps the browser from moving focus, which would close an open text box.
     event.preventDefault();
 
-    // A click while typing just finishes the text.
     if (textDraft) {
       store.commitText();
       return;
     }
 
     const origin = pointOf(event, view);
-    const plan = planDrag(store, origin, handleUnder(event.target));
+    const plan = planDrag(store, origin, event.target, event.detail);
     if (plan) {
       drag.current = { ...plan, origin, started: false };
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -162,8 +230,7 @@ export function usePointerControls(view: Size, onCancel: () => void) {
       current.started = true;
       store.setGesture(GESTURE_OF[current.kind]);
     }
-    // Drawing follows the pointer from the first pixel; other gestures only
-    // once they have started.
+
     if (current.started || current.kind === "draw") {
       applyDrag(store, current, point, event.shiftKey, view);
     }
@@ -178,6 +245,11 @@ export function usePointerControls(view: Size, onCancel: () => void) {
 
     if (current.kind === "draw") {
       store.commitDraft();
+    } else if (
+      current.kind === "move-shape" ||
+      current.kind === "resize-shape"
+    ) {
+      store.finishShapeEdit(current.base);
     } else if (current.kind === "select" && current.started) {
       const { selection } = store.getState();
       const tooSmall =

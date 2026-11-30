@@ -2,17 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { NativeImage } from "electron";
-import {
-  BrowserWindow,
-  ClipboardItem,
-  clipboard,
-  dialog,
-  Notification,
-  shell,
-} from "electron";
+import { BrowserWindow, ClipboardItem, clipboard, dialog } from "electron";
 import { formatFileName } from "@/shared/file-name";
 import type { ImageFormat, Settings } from "@/shared/settings";
-import { appIcon } from "../app-icon";
+import { toastService } from "./toast-service";
 
 const JPEG_QUALITY = 92;
 
@@ -20,7 +13,6 @@ export function copyImage(image: NativeImage) {
   const png = new Blob([new Uint8Array(image.toPNG())], { type: "image/png" });
   return clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
-
 
 export async function saveImage(
   image: NativeImage,
@@ -44,29 +36,23 @@ export async function saveImage(
 }
 
 export function notify(options: {
-  body: string;
-  onClick?: () => void;
+  body?: string;
+  kind?: "success" | "error";
+  revealPath?: string;
   settings: Settings;
   title: string;
 }) {
-  if (!(options.settings.showNotifications && Notification.isSupported())) {
+  if (!options.settings.showNotifications) {
     return;
   }
-
-  const notification = new Notification({
-    body: options.body,
-    icon: appIcon(),
-    silent: true,
-    title: options.title,
-  });
-  if (options.onClick) {
-    notification.on("click", options.onClick);
-  }
-  notification.show();
-}
-
-export function revealFile(filePath: string) {
-  shell.showItemInFolder(filePath);
+  toastService.show(
+    {
+      description: options.body,
+      kind: options.kind ?? "success",
+      title: options.title,
+    },
+    options.revealPath
+  );
 }
 
 function encode(image: NativeImage, format: ImageFormat) {
