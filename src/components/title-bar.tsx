@@ -1,9 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Minus, Square, X } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getAppVersion } from "@/actions/app";
 import { closeWindow, maximizeWindow, minimizeWindow } from "@/actions/window";
 import iconUrl from "@/assets/icon.svg";
 import { TooltipButton } from "@/components/tooltip-button";
@@ -16,19 +14,11 @@ const NAV_ITEMS = [
   { label: "nav.settings", to: "/settings" },
 ] as const;
 
-/**
- * The window's custom title bar: app name, page tabs and (on Windows) the
- * window controls. The empty space drags the window.
- */
+
 export function TitleBar() {
   const { t } = useTranslation();
   const platform = usePlatform();
   const isMac = platform === "darwin";
-  const [version, setVersion] = useState("");
-
-  useEffect(() => {
-    getAppVersion().then(setVersion);
-  }, []);
 
   return (
     <header
@@ -40,11 +30,6 @@ export function TitleBar() {
       <div className="flex items-center gap-2">
         <img alt="" className="size-5" height={20} src={iconUrl} width={20} />
         <span className="text-sm font-semibold">{t("appName")}</span>
-        {version ? (
-          <span className="text-muted-foreground text-xs">
-            {t("common.version", { version })}
-          </span>
-        ) : null}
       </div>
 
       <nav className="no-drag flex items-center gap-0.5">

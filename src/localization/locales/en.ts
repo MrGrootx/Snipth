@@ -8,7 +8,6 @@ export const en = {
       mac: "Trash",
       win: "Recycle Bin",
     },
-    version: "v{{version}}",
   },
   deleteDialog: {
     description_one: "You can restore it from the {{trash}}.",
