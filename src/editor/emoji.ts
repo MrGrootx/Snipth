@@ -1,0 +1,101 @@
+export interface EmojiEntry {
+  emoji: string;
+  keywords: string;
+  label: string;
+}
+
+export interface EmojiGroup {
+  emojis: EmojiEntry[];
+  id: number;
+  name: string;
+}
+
+export const DEFAULT_EMOJI = "👍";
+
+const MAX_EMOJI_VERSION = 15;
+const COMPONENT_GROUP = 2;
+
+const GROUP_NAMES: Record<number, string> = {
+  0: "Smileys & emotion",
+  1: "People & body",
+  3: "Animals & nature",
+  4: "Food & drink",
+  5: "Travel & places",
+  6: "Activities",
+  7: "Objects",
+  8: "Symbols",
+  9: "Flags",
+};
+
+interface RawEmoji {
+  emoji: string;
+  group?: number;
+  label: string;
+  order?: number;
+  tags?: string[];
+  version: number;
+}
+
+let catalog: Promise<EmojiGroup[]> | null = null;
+
+export function loadEmojiCatalog(): Promise<EmojiGroup[]> {
+  catalog ??= import("emojibase-data/en/data.json").then(
+    ({ default: data }) => {
+      const groups = new Map<number, EmojiEntry[]>();
+      const sorted = [...(data as unknown as RawEmoji[])].sort(
+        (a, b) => (a.order ?? 0) - (b.order ?? 0)
+      );
+      for (const item of sorted) {
+        if (
+          item.group === undefined ||
+          item.group === COMPONENT_GROUP ||
+          item.version > MAX_EMOJI_VERSION
+        ) {
+          continue;
+        }
+        const entries = groups.get(item.group) ?? [];
+        entries.push({
+          emoji: item.emoji,
+          keywords: [item.label, ...(item.tags ?? [])].join(" ").toLowerCase(),
+          label: item.label,
+        });
+        groups.set(item.group, entries);
+      }
+      return [...groups].map(([id, emojis]) => ({
+        emojis,
+        id,
+        name: GROUP_NAMES[id] ?? "Other",
+      }));
+    }
+  );
+  return catalog;
+}
+
+const RECENT_KEY = "sniply.recent-emoji";
+const RECENT_LIMIT = 16;
+
+export function readRecentEmoji(): string[] {
+  try {
+    const stored: unknown = JSON.parse(
+      localStorage.getItem(RECENT_KEY) ?? "[]"
+    );
+    return Array.isArray(stored)
+      ? stored.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberEmoji(emoji: string) {
+  const recent = [
+    emoji,
+    ...readRecentEmoji().filter((item) => item !== emoji),
+  ].slice(0, RECENT_LIMIT);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+  } catch {
+    return recent;
+  }
+  return recent;
+}

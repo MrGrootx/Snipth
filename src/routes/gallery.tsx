@@ -33,9 +33,9 @@ import { MasonryGrid } from "@/gallery/masonry-grid";
 import type { GallerySort } from "@/gallery/use-gallery";
 import { useGallery } from "@/gallery/use-gallery";
 import { useSelection } from "@/gallery/use-selection";
+import { usePlatformLabels } from "@/hooks/use-platform";
 import type { GalleryItem } from "@/shared/gallery";
 
-/** Shown in this order in the sort menu. */
 const SORT_OPTIONS: readonly { label: string; value: GallerySort }[] = [
   { label: "Newest first", value: "newest" },
   { label: "Oldest first", value: "oldest" },
@@ -71,7 +71,6 @@ function GalleryPage() {
   const confirmDelete = async () => {
     const names = pendingDelete;
     setPendingDelete([]);
-    // Keep the viewer on a neighbouring screenshot after deleting.
     if (viewing !== null) {
       const remaining = gallery.items.length - names.length;
       setViewing(remaining > 0 ? Math.min(viewing, remaining - 1) : null);
@@ -245,6 +244,7 @@ function SelectionBar({
   onSelectAll,
   total,
 }: SelectionBarProps) {
+  const { mod, trash } = usePlatformLabels();
   return (
     <>
       <TooltipButton
@@ -263,7 +263,7 @@ function SelectionBar({
       <TooltipButton
         disabled={count >= total}
         onClick={onSelectAll}
-        shortcut={["Ctrl", "A"]}
+        shortcut={[mod, "A"]}
         side="bottom"
         size="lg"
         tooltip="Select every screenshot shown"
@@ -278,7 +278,7 @@ function SelectionBar({
         shortcut={["Del"]}
         side="bottom"
         size="lg"
-        tooltip="Move the selected screenshots to the trash"
+        tooltip={`Move the selected screenshots to the ${trash}`}
         variant="destructive"
       >
         <Trash2 />

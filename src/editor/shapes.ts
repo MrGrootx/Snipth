@@ -1,14 +1,15 @@
 import type { Point } from "@/shared/geometry";
 import { rectFromPoints } from "@/shared/geometry";
+import {
+  controlPointThrough,
+  quadraticAt,
+  quadraticUntil,
+  tBeforeEnd,
+} from "./curve";
 
-/**
- * Annotations are plain data in overlay (DIP) coordinates. The same data is
- * drawn twice: live on screen, and scaled up to physical pixels on export.
- */
 interface Painted {
   color: string;
   id: string;
-  /** The brush size the user picked; each kind derives its own metrics. */
   size: number;
 }
 
@@ -21,6 +22,8 @@ export interface SegmentShape extends Painted {
   from: Point;
   kind: "line" | "arrow";
   to: Point;
+  trail?: Point[];
+  via?: Point;
 }
 
 export interface BoxShape extends Painted {
@@ -42,6 +45,14 @@ export interface CounterShape extends Painted {
   value: number;
 }
 
+export interface EmojiShape {
+  at: Point;
+  emoji: string;
+  id: string;
+  kind: "emoji";
+  size: number;
+}
+
 export interface PixelateShape {
   from: Point;
   id: string;
@@ -53,12 +64,12 @@ export interface PixelateShape {
 export type Shape =
   | BoxShape
   | CounterShape
+  | EmojiShape
   | FreehandShape
   | PixelateShape
   | SegmentShape
   | TextShape;
 
-/** Where pixelation reads pixels from: the screenshot and its pixels-per-DIP. */
 export interface PixelSource {
   image: CanvasImageSource;
   scale: number;
@@ -67,9 +78,12 @@ export interface PixelSource {
 export const TEXT_FONT_FAMILY =
   '"Geist Variable", "Segoe UI", -apple-system, system-ui, sans-serif';
 export const TEXT_LINE_HEIGHT = 1.25;
+export const EMOJI_FONT_FAMILY =
+  '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
 
 export const metrics = {
   counterRadius: (size: number) => 10 + size * 1.5,
+  emojiSize: (size: number) => 16 + size * 4,
   fontSize: (size: number) => 12 + size * 2,
   markerWidth: (size: number) => 8 + size * 3,
   pixelBlock: (size: number) => 4 + size * 1.5,
@@ -110,10 +124,11 @@ function drawShape(
       );
       break;
     case "line":
-      strokePath(ctx, [shape.from, shape.to], shape.color, shape.size);
-      break;
     case "arrow":
-      drawArrow(ctx, shape);
+      drawSegment(ctx, shape);
+      break;
+    case "emoji":
+      drawEmoji(ctx, shape);
       break;
     case "rect":
     case "ellipse":
@@ -133,7 +148,6 @@ function drawShape(
   }
 }
 
-/** Strokes a polyline, smoothing freehand input through segment midpoints. */
 function strokePath(
   ctx: CanvasRenderingContext2D,
   points: readonly Point[],
@@ -152,7 +166,6 @@ function strokePath(
   ctx.lineJoin = "round";
 
   if (points.length === 1) {
-    // A single click still leaves a visible dot.
     ctx.beginPath();
     ctx.arc(first.x, first.y, width / 2, 0, Math.PI * 2);
     ctx.fill();
@@ -176,33 +189,99 @@ function strokePath(
   ctx.stroke();
 }
 
-function drawArrow(ctx: CanvasRenderingContext2D, shape: SegmentShape) {
-  const { from, to, color, size } = shape;
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  if (length < 1) {
-    return;
+function strokeSegment(
+  ctx: CanvasRenderingContext2D,
+  from: Point,
+  control: Point | null,
+  to: Point,
+  color: string,
+  width: number
+) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  if (control) {
+    ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
+  } else {
+    ctx.lineTo(to.x, to.y);
   }
+  ctx.stroke();
+}
 
-  const headLength = Math.min(Math.max(12, size * 4), length);
-  const headHalfWidth = headLength * 0.45;
-  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+function fillArrowHead(
+  ctx: CanvasRenderingContext2D,
+  tip: Point,
+  angle: number,
+  length: number,
+  color: string
+) {
+  const halfWidth = length * 0.45;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  // The shaft stops inside the head so its round cap never pokes out of the tip.
-  const shaftEnd = {
-    x: to.x - cos * headLength * 0.8,
-    y: to.y - sin * headLength * 0.8,
-  };
-  strokePath(ctx, [from, shaftEnd], color, size);
+  const base = { x: tip.x - cos * length, y: tip.y - sin * length };
 
-  const base = { x: to.x - cos * headLength, y: to.y - sin * headLength };
   ctx.beginPath();
-  ctx.moveTo(to.x, to.y);
-  ctx.lineTo(base.x - sin * headHalfWidth, base.y + cos * headHalfWidth);
-  ctx.lineTo(base.x + sin * headHalfWidth, base.y - cos * headHalfWidth);
+  ctx.moveTo(tip.x, tip.y);
+  ctx.lineTo(base.x - sin * halfWidth, base.y + cos * halfWidth);
+  ctx.lineTo(base.x + sin * halfWidth, base.y - cos * halfWidth);
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
+}
+
+function drawSegment(ctx: CanvasRenderingContext2D, shape: SegmentShape) {
+  const { color, from, size, to, via } = shape;
+  const control = via ? controlPointThrough(from, to, via) : null;
+
+  if (shape.kind === "line") {
+    strokeSegment(ctx, from, control, to, color, size);
+    return;
+  }
+
+  const chord = Math.hypot(to.x - from.x, to.y - from.y);
+  if (chord < 1) {
+    return;
+  }
+  const headLength = Math.min(Math.max(12, size * 4), chord);
+  const shaftStop = headLength * 0.8;
+
+  if (control) {
+    const shaft = quadraticUntil(
+      from,
+      control,
+      to,
+      tBeforeEnd(from, control, to, shaftStop)
+    );
+    strokeSegment(ctx, from, shaft.control, shaft.end, color, size);
+    const approach = quadraticAt(
+      from,
+      control,
+      to,
+      tBeforeEnd(from, control, to, headLength)
+    );
+    const angle = Math.atan2(to.y - approach.y, to.x - approach.x);
+    fillArrowHead(ctx, to, angle, headLength, color);
+    return;
+  }
+
+  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  const shaftEnd = {
+    x: to.x - Math.cos(angle) * shaftStop,
+    y: to.y - Math.sin(angle) * shaftStop,
+  };
+  strokeSegment(ctx, from, null, shaftEnd, color, size);
+  fillArrowHead(ctx, to, angle, headLength, color);
+}
+
+function drawEmoji(ctx: CanvasRenderingContext2D, shape: EmojiShape) {
+  ctx.font = `${metrics.emojiSize(shape.size)}px ${EMOJI_FONT_FAMILY}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#000";
+  ctx.fillText(shape.emoji, shape.at.x, shape.at.y);
 }
 
 function drawBox(ctx: CanvasRenderingContext2D, shape: BoxShape) {
@@ -239,7 +318,6 @@ function drawText(ctx: CanvasRenderingContext2D, shape: TextShape) {
   ctx.fillStyle = shape.color;
   ctx.textBaseline = "top";
 
-  // Matches the on-screen text box, which centres glyphs in each line box.
   const halfLeading = (lineHeight - metrics.fontSize(shape.size)) / 2;
   shape.text.split("\n").forEach((line, index) => {
     ctx.fillText(
@@ -271,11 +349,6 @@ function drawCounter(ctx: CanvasRenderingContext2D, shape: CounterShape) {
 
 let scratch: HTMLCanvasElement | null = null;
 
-/**
- * Pixelates by shrinking the area to one pixel per block and stretching it
- * back without smoothing. It always reads the original screenshot, so text
- * hidden this way cannot be recovered from the exported image.
- */
 function drawPixelate(
   ctx: CanvasRenderingContext2D,
   shape: PixelateShape,
@@ -326,7 +399,6 @@ function drawPixelate(
   );
 }
 
-/** Picks black or white, whichever contrasts better with a `#rrggbb` color. */
 export function readableTextColor(hex: string) {
   const [red, green, blue] = [1, 3, 5].map((start) =>
     Number.parseInt(hex.slice(start, start + 2), 16)

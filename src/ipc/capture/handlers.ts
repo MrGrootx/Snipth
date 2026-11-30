@@ -3,15 +3,13 @@ import {
   getScreenAccess,
   openScreenAccessSettings,
 } from "@/main/capture/screen-access";
-import { finishCaptureSchema, startCaptureSchema } from "@/shared/capture";
+import { finishCaptureSchema } from "@/shared/capture";
 import { procedure } from "../context";
 
-export const start = procedure
-  .input(startCaptureSchema)
-  .handler(({ input }) => captureService.start(input.delaySeconds));
+export const start = procedure.handler(() => captureService.start());
 
-export const getFrame = procedure.handler(({ context }) =>
-  captureService.frameFor(context.sender)
+export const nextEvent = procedure.handler(({ context }) =>
+  captureService.nextEvent(context.sender)
 );
 
 export const ready = procedure.handler(({ context }) =>

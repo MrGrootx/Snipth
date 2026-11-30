@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Camera, FolderOpen, ShieldAlert, Timer } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Camera, FolderOpen, Keyboard, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,20 +10,22 @@ import {
 } from "@/actions/capture";
 import { openSaveDirectory } from "@/actions/settings";
 import { Page } from "@/components/page";
+import { RecentScreenshots } from "@/components/recent-screenshots";
 import { SettingsGroup } from "@/components/settings-group";
 import { TooltipButton } from "@/components/tooltip-button";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { TOOL_KEYS, TOOL_ORDER } from "@/editor/tools";
 import { usePlatform } from "@/hooks/use-platform";
 import { useSettings } from "@/hooks/use-settings";
 import { formatAccelerator } from "@/shared/accelerator";
 import type { ScreenAccess } from "@/shared/capture";
 
-const DELAYS = [3, 5, 10] as const;
+const PATH_SEPARATOR = /[\\/]/u;
 
 function HomePage() {
   const { t } = useTranslation();
-  const { hotkey, settings } = useSettings();
+  const { hotkey, settings, snip } = useSettings();
   const isMac = usePlatform() === "darwin";
   const [screenAccess, setScreenAccess] = useState<ScreenAccess>("granted");
 
@@ -35,6 +37,9 @@ function HomePage() {
     hotkey?.accelerator && hotkey.active
       ? formatAccelerator(hotkey.accelerator, isMac)
       : undefined;
+  const folder = settings?.saveDirectory ?? "";
+  const folderName =
+    folder.split(PATH_SEPARATOR).filter(Boolean).at(-1) ?? folder;
   const mod = isMac ? "⌘" : "Ctrl";
   const shortcuts: [string[], string][] = [
     [["Enter"], t("shortcuts.copy")],
@@ -43,7 +48,10 @@ function HomePage() {
     [[mod, "Z"], t("shortcuts.undo")],
     [[mod, "A"], t("shortcuts.selectAll")],
     [["←↑↓→"], t("shortcuts.move")],
-    [["V P M L A R E T N B"], t("shortcuts.tools")],
+    [
+      [TOOL_ORDER.map((tool) => TOOL_KEYS[tool]).join(" ")],
+      t("shortcuts.tools"),
+    ],
     [["[ ]"], t("shortcuts.size")],
   ];
 
@@ -72,57 +80,82 @@ function HomePage() {
         </Notice>
       ) : null}
 
-      <section className="bg-card flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
-        <div className="flex items-center gap-3">
-          <TooltipButton
-            onClick={() => startCapture()}
-            shortcut={hotkeyKeys}
-            size="lg"
-            tooltip={t("home.newCaptureTooltip")}
-          >
-            <Camera />
-            {t("home.newCapture")}
-          </TooltipButton>
-          {hotkeyKeys ? (
-            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              {t("home.hotkeyHint")}
-              <KbdGroup>
-                {hotkeyKeys.map((part) => (
-                  <Kbd key={part}>{part}</Kbd>
-                ))}
-              </KbdGroup>
-            </span>
-          ) : null}
+      <section className="bg-card flex items-center gap-4 rounded-xl border p-5">
+        <div className="bg-secondary grid size-12 shrink-0 place-items-center rounded-xl">
+          <Camera className="size-5" />
         </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-muted-foreground mr-1 flex items-center gap-1 text-xs">
-            <Timer className="size-3.5" />
-            {t("home.captureAfter")}
-          </span>
-          {DELAYS.map((seconds) => (
-            <TooltipButton
-              key={seconds}
-              onClick={() => startCapture(seconds)}
-              size="sm"
-              tooltip={t("home.captureAfterTooltip", { count: seconds })}
-              variant="outline"
-            >
-              {t("home.seconds", { count: seconds })}
-            </TooltipButton>
-          ))}
-          <TooltipButton
-            onClick={() => openSaveDirectory()}
-            size="icon-sm"
-            tooltip={t("home.openFolderTooltip", {
-              path: settings?.saveDirectory ?? "",
-            })}
-            variant="ghost"
-          >
-            <FolderOpen />
-          </TooltipButton>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h1 className="text-base font-semibold">{t("home.heroTitle")}</h1>
+          <p className="text-muted-foreground text-xs">
+            {t("home.heroSubtitle")}
+          </p>
         </div>
+        <TooltipButton
+          className="h-10 px-4 text-sm"
+          onClick={() => startCapture()}
+          shortcut={hotkeyKeys}
+          size="lg"
+          tooltip={t("home.newCaptureTooltip")}
+        >
+          <Camera />
+          {t("home.newCapture")}
+        </TooltipButton>
       </section>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <InfoCard
+          action={
+            <Link
+              className={buttonVariants({ size: "sm", variant: "ghost" })}
+              to="/settings"
+            >
+              <Keyboard />
+              {t("home.changeShortcut")}
+            </Link>
+          }
+          title={t("home.shortcutsCard")}
+        >
+          <ShortcutLine
+            keys={hotkeyKeys}
+            label={t("home.customShortcut")}
+            missing={t("home.noShortcut")}
+          />
+          {snip?.state === "active" ? (
+            <ShortcutLine
+              keys={["Win", "Shift", "S"]}
+              label={t("home.windowsShortcut")}
+              missing={t("home.noShortcut")}
+            />
+          ) : null}
+        </InfoCard>
+
+        <InfoCard
+          action={
+            <TooltipButton
+              onClick={() => openSaveDirectory()}
+              size="sm"
+              tooltip={t("home.openFolderTooltip", { path: folder })}
+              variant="ghost"
+            >
+              <FolderOpen />
+              {t("home.open")}
+            </TooltipButton>
+          }
+          title={t("home.savedTo")}
+        >
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-sm font-medium">{folderName}</span>
+            <span
+              className="text-muted-foreground truncate text-xs"
+              title={folder}
+            >
+              {folder}
+            </span>
+          </div>
+        </InfoCard>
+      </div>
+
+      <RecentScreenshots />
 
       <SettingsGroup title={t("home.shortcutsTitle")}>
         <dl className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x">
@@ -148,6 +181,49 @@ function HomePage() {
         </dl>
       </SettingsGroup>
     </Page>
+  );
+}
+
+interface InfoCardProps {
+  action: ReactNode;
+  children: ReactNode;
+  title: string;
+}
+
+function InfoCard({ action, children, title }: InfoCardProps) {
+  return (
+    <section className="bg-card flex flex-col gap-3 rounded-xl border p-4">
+      <header className="flex items-center justify-between gap-2">
+        <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          {title}
+        </h2>
+        {action}
+      </header>
+      <div className="flex flex-col gap-2">{children}</div>
+    </section>
+  );
+}
+
+interface ShortcutLineProps {
+  keys: readonly string[] | undefined;
+  label: string;
+  missing: string;
+}
+
+function ShortcutLine({ keys, label, missing }: ShortcutLineProps) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      {keys ? (
+        <KbdGroup>
+          {keys.map((key) => (
+            <Kbd key={key}>{key}</Kbd>
+          ))}
+        </KbdGroup>
+      ) : (
+        <span className="text-muted-foreground text-xs">{missing}</span>
+      )}
+    </div>
   );
 }
 

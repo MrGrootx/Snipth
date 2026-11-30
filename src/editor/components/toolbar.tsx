@@ -5,6 +5,7 @@ import {
   Circle,
   Copy,
   Download,
+  FaceSlightlySmiling,
   Grid3x3,
   Hash,
   Highlighter,
@@ -15,6 +16,7 @@ import {
   Pin,
   Redo2,
   Slash,
+  Spline,
   Square,
   Type,
   Undo2,
@@ -23,6 +25,11 @@ import {
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { TooltipButton } from "@/components/tooltip-button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
@@ -35,14 +42,24 @@ import type { Rect, Size } from "@/shared/geometry";
 import { clamp } from "@/shared/geometry";
 import { MAX_STROKE_SIZE, MIN_STROKE_SIZE } from "@/shared/settings";
 import { useEditor, useEditorStore } from "../editor-store";
+import { readRecentEmoji, rememberEmoji } from "../emoji";
+import { EMOJI_FONT_FAMILY } from "../shapes";
 import type { ToolId } from "../tools";
-import { supportsFill, TOOL_KEYS, TOOL_ORDER, usesColor } from "../tools";
+import {
+  supportsCurve,
+  supportsFill,
+  TOOL_KEYS,
+  TOOL_ORDER,
+  usesColor,
+} from "../tools";
 import type { CaptureActions } from "../use-capture-actions";
+import { EmojiPicker } from "./emoji-picker";
 
 const TOOL_INFO: Record<ToolId, { icon: LucideIcon; label: string }> = {
   arrow: { icon: MoveUpRight, label: "Arrow" },
   counter: { icon: Hash, label: "Numbered marker" },
   ellipse: { icon: Circle, label: "Ellipse" },
+  emoji: { icon: FaceSlightlySmiling, label: "Emoji" },
   line: { icon: Slash, label: "Line" },
   marker: { icon: Highlighter, label: "Highlighter" },
   pen: { icon: Pencil, label: "Pen" },
@@ -251,6 +268,13 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
         </>
       ) : null}
 
+      {tool === "emoji" ? (
+        <>
+          <EmojiControls tooltipSide={tooltipSide} />
+          <PanelDivider />
+        </>
+      ) : null}
+
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="flex items-center gap-2 px-2">
@@ -273,6 +297,28 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
           Mouse wheel or [ ] also change the size
         </TooltipContent>
       </Tooltip>
+
+      {supportsCurve(tool) ? (
+        <>
+          <PanelDivider />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Toggle
+                aria-label="Curved"
+                onMouseDown={keepFocus}
+                onPressedChange={(curved) => store.setBrush({ curved })}
+                pressed={brush.curved}
+              >
+                <Spline />
+                Curved
+              </Toggle>
+            </TooltipTrigger>
+            <TooltipContent side={tooltipSide}>
+              Drag in an arc and the line follows the curve
+            </TooltipContent>
+          </Tooltip>
+        </>
+      ) : null}
 
       {supportsFill(tool) ? (
         <>
@@ -299,13 +345,75 @@ function BrushPanel({ tooltipSide }: { tooltipSide: TooltipSide }) {
   );
 }
 
+const QUICK_EMOJI_COUNT = 6;
+
+function EmojiControls({ tooltipSide }: { tooltipSide: TooltipSide }) {
+  const store = useEditorStore();
+  const emoji = useEditor((state) => state.brush.emoji);
+  const [open, setOpen] = useState(false);
+  const [recent, setRecent] = useState(readRecentEmoji);
+
+  const choose = (next: string) => {
+    store.setBrush({ emoji: next });
+    setRecent(rememberEmoji(next));
+    setOpen(false);
+  };
+
+  const quickPicks = recent
+    .filter((item) => item !== emoji)
+    .slice(0, QUICK_EMOJI_COUNT);
+
+  return (
+    <>
+      <Popover onOpenChange={setOpen} open={open}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <button
+                aria-label="Choose emoji"
+                className="bg-secondary hover:bg-secondary/80 grid h-8 w-11 place-items-center rounded-md text-xl leading-none"
+                style={{ fontFamily: EMOJI_FONT_FAMILY }}
+                type="button"
+              >
+                {emoji}
+              </button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent side={tooltipSide}>Choose emoji</TooltipContent>
+        </Tooltip>
+        <PopoverContent
+          className="w-80"
+          data-editor-popover=""
+          side={tooltipSide}
+        >
+          <EmojiPicker onPick={choose} recent={recent} />
+        </PopoverContent>
+      </Popover>
+      {quickPicks.map((item) => (
+        <TooltipButton
+          className="text-lg leading-none"
+          key={item}
+          onClick={() => choose(item)}
+          onMouseDown={keepFocus}
+          side={tooltipSide}
+          size="icon"
+          style={{ fontFamily: EMOJI_FONT_FAMILY }}
+          tooltip="Recently used"
+          variant="ghost"
+        >
+          {item}
+        </TooltipButton>
+      ))}
+    </>
+  );
+}
+
 interface CustomColorPickerProps {
   color: string;
   onChange: (color: string) => void;
   side: TooltipSide;
 }
 
-/** Opens the system color picker from a rainbow swatch. */
 function CustomColorPicker({ color, onChange, side }: CustomColorPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 

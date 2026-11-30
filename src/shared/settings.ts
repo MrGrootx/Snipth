@@ -14,6 +14,7 @@ export const settingsSchema = z.object({
   hotkey: z.string().min(1),
   imageFormat: z.enum(IMAGE_FORMATS),
   launchAtLogin: z.boolean(),
+  replaceSnipShortcut: z.boolean(),
   saveDirectory: z.string().min(1),
   showMagnifier: z.boolean(),
   showNotifications: z.boolean(),
@@ -32,6 +33,12 @@ export function defaultHotkey(platform: NodeJS.Platform) {
   return platform === "darwin" ? "Command+Shift+X" : "PrintScreen";
 }
 
+export function fallbackHotkey(platform: NodeJS.Platform) {
+  return platform === "darwin" ? "Command+Shift+X" : "Control+Shift+X";
+}
+
+export const SNIP_ACCELERATOR = "Super+Shift+S";
+
 export function createDefaultSettings(options: {
   platform: NodeJS.Platform;
   picturesDirectory: string;
@@ -45,6 +52,7 @@ export function createDefaultSettings(options: {
     hotkey: defaultHotkey(options.platform),
     imageFormat: "png",
     launchAtLogin: false,
+    replaceSnipShortcut: options.platform === "win32",
     saveDirectory: options.picturesDirectory,
     showMagnifier: true,
     showNotifications: true,

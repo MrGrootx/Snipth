@@ -4,6 +4,7 @@ import { gallery } from "./gallery";
 import { pin } from "./pin";
 import { settings } from "./settings";
 import { shell } from "./shell";
+import { shortcuts } from "./shortcuts";
 import { theme } from "./theme";
 import { window } from "./window";
 
@@ -14,6 +15,7 @@ export const router = {
   pin,
   settings,
   shell,
+  shortcuts,
   theme,
   window,
 };

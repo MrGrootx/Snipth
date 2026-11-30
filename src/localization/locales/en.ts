@@ -1,32 +1,45 @@
-/**
- * English UI strings. To add a language, copy this file (e.g. `de.ts`),
- * translate the values, register it in `i18n.ts` and list it in `langs.ts`.
- */
 export const en = {
   appName: "Sniply",
   home: {
-    captureAfter: "Delay",
-    captureAfterTooltip:
-      "Take a screenshot in {{count}} seconds — time to open a menu or hover something",
-    hotkeyHint: "or press",
     hotkeyUnavailable:
       "The shortcut {{hotkey}} couldn't be registered — another app may be using it. Pick a different one in Settings.",
     hotkeyUnavailableWindows:
       "On Windows 11, also turn off “Use the Print screen key to open screen capture” in Settings → Accessibility → Keyboard.",
     newCapture: "New screenshot",
     newCaptureTooltip: "Select an area of the screen to capture",
-    openFolder: "Screenshots folder",
+    changeShortcut: "Change",
+    customShortcut: "Your shortcut",
+    heroSubtitle: "Select an area, annotate it, then copy, save or pin.",
+    heroTitle: "Capture your screen",
+    noShortcut: "Not set",
+    open: "Open",
+    savedTo: "Saved to",
+    shortcutsCard: "Shortcuts",
+    windowsShortcut: "Windows shortcut",
     openFolderTooltip: "Open {{path}}",
     screenAccessDenied:
       "macOS is blocking screen access, so screenshots would only show your wallpaper.",
     screenAccessFix: "Open System Settings",
-    seconds: "{{count}}s",
     shortcutsTitle: "While capturing",
   },
   nav: {
     gallery: "Gallery",
     home: "Home",
     settings: "Settings",
+  },
+  recent: {
+    actions: "Actions",
+    copy: "Copy image",
+    delete: "Move to {{trash}}",
+    empty: "No screenshots yet. Take one and it shows up here.",
+    loading: "Looking for screenshots…",
+    name: "Name",
+    preview: "Preview",
+    reveal: "Show in folder",
+    size: "Size",
+    taken: "Taken",
+    title: "Recent screenshots",
+    viewAll: "View all {{count}}",
   },
   settings: {
     annotation: "Annotation",
@@ -46,7 +59,11 @@ export const en = {
     hotkey: "Capture shortcut",
     hotkeyHint: "Click, then press the new key combination.",
     hotkeyRecording: "Press keys…",
+    hotkeyIsSnip:
+      "Win + Shift + S has its own switch below; pick a different shortcut here.",
+    hotkeyReset: "Reset to {{key}}",
     hotkeyUnavailable: "Unavailable — in use by another app?",
+    hotkeyUseFallback: "Use {{key}}",
     launchAtLogin: "Start Sniply when you log in",
     magnifier: "Show magnifier while selecting",
     notifications: "Show notifications",
@@ -58,7 +75,35 @@ export const en = {
     title: "Settings",
   },
   shortcuts: {
+    admin: "Doesn't work inside apps running as administrator.",
     copy: "Copy and close",
+    fallback: "Your screenshot shortcut still works.",
+    hint: {
+      active: "Opens Sniply instead of the Windows Snipping Tool.",
+      failed: "{{detail}}",
+      off: "Windows opens its Snipping Tool for this shortcut.",
+      starting: "Setting up the shortcut…",
+      unsupported: "Win + Shift + S is a Windows shortcut.",
+    },
+    replaceSnip: "Use Win + Shift + S",
+    screenshot: "Screenshot shortcut",
+    state: {
+      active: "Active",
+      failed: "Failed",
+      off: "Off",
+      starting: "Starting",
+      unavailable: "Unavailable",
+      unsupported: "Not supported",
+    },
+    test: {
+      detected: "Working",
+      idle: "Test",
+      listening: "Press Win + Shift + S now…",
+      missed: "Not detected",
+    },
+    testHint: "Click Test, then press Win + Shift + S.",
+    testLabel: "Test shortcut",
+    title: "Shortcuts",
     move: "Nudge selection (Shift: 10px)",
     pin: "Pin to screen",
     save: "Save to file",

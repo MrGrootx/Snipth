@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import {
   cancelCapture,
-  getCaptureFrame,
+  nextOverlayEvent,
   revealCapture,
 } from "@/actions/capture";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { CaptureFrame } from "@/shared/capture";
+import type { CaptureFrame, OverlayEvent } from "@/shared/capture";
 import type { Size } from "@/shared/geometry";
 import { containsPoint } from "@/shared/geometry";
 import { AnnotationCanvas } from "./components/annotation-canvas";
@@ -15,46 +15,65 @@ import { SelectionFrame } from "./components/selection-frame";
 import { TextBox } from "./components/text-box";
 import { Toolbar } from "./components/toolbar";
 import { EditorStore, EditorStoreContext, useEditor } from "./editor-store";
+import { DEFAULT_EMOJI, readRecentEmoji } from "./emoji";
 import { useCaptureActions } from "./use-capture-actions";
 import { useKeyboardShortcuts } from "./use-keyboard-shortcuts";
 import { usePointerControls } from "./use-pointer-controls";
 
 interface Session {
   frame: CaptureFrame;
+  id: number;
   image: HTMLImageElement;
   store: EditorStore;
 }
 
-async function loadSession(): Promise<Session> {
-  const frame = await getCaptureFrame();
+let lastSessionId = 0;
+
+async function createSession(frame: CaptureFrame): Promise<Session> {
   const image = new Image();
   image.src = frame.image;
   await image.decode();
 
   const store = new EditorStore({
     color: frame.drawColor,
+    curved: false,
+    emoji: readRecentEmoji()[0] ?? DEFAULT_EMOJI,
     filled: false,
     size: frame.drawSize,
   });
-  return { frame, image, store };
+  lastSessionId += 1;
+  return { frame, id: lastSessionId, image, store };
 }
 
-/** The full-screen capture overlay shown on each display. */
 export function EditorView() {
   const [session, setSession] = useState<Session | null>(null);
 
+  // This window is loaded ahead of time and reused: it waits for a capture,
+  // shows it, and resets when the capture ends.
   useEffect(() => {
     let active = true;
-    loadSession()
-      .then((loaded) => {
-        if (active) {
-          setSession(loaded);
-        }
-      })
-      .catch((error) => {
+    const handle = async (event: OverlayEvent) => {
+      if (event.type === "end") {
+        setSession(null);
+        return;
+      }
+      try {
+        setSession(await createSession(event.frame));
+      } catch (error) {
         console.error("Could not load the capture:", error);
         cancelCapture();
-      });
+      }
+    };
+    const listen = async (): Promise<void> => {
+      const event = await nextOverlayEvent();
+      if (active) {
+        await handle(event);
+        return listen();
+      }
+    };
+    listen().catch((error) =>
+      console.error("Overlay stopped listening:", error)
+    );
     return () => {
       active = false;
     };
@@ -64,9 +83,7 @@ export function EditorView() {
     if (!session) {
       return;
     }
-    // The screenshot is decoded and in the DOM, so the window can be shown.
-    // (requestAnimationFrame would never fire here: the window is still
-    // hidden, and hidden windows get no animation frames.)
+
     revealCapture();
   }, [session]);
 
@@ -77,7 +94,7 @@ export function EditorView() {
   return (
     <EditorStoreContext.Provider value={session.store}>
       <TooltipProvider delayDuration={300}>
-        <Editor frame={session.frame} image={session.image} />
+        <Editor frame={session.frame} image={session.image} key={session.id} />
       </TooltipProvider>
     </EditorStoreContext.Provider>
   );
@@ -87,7 +104,6 @@ function readViewSize(): Size {
   return { height: window.innerHeight, width: window.innerWidth };
 }
 
-/** The overlay's size in CSS pixels, which is what pointer events report. */
 function useViewSize(): Size {
   const [size, setSize] = useState(readViewSize);
 
@@ -139,7 +155,6 @@ function Editor({
   );
 }
 
-/** The cursor for the overlay background (handles set their own). */
 function useCursor() {
   const tool = useEditor((state) => state.tool);
   const gesture = useEditor((state) => state.gesture);

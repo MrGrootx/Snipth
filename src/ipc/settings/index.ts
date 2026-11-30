@@ -1,7 +1,6 @@
 import {
   chooseSaveDirectory,
   get,
-  hotkeyStatus,
   openSaveDirectory,
   reset,
   update,
@@ -10,7 +9,6 @@ import {
 export const settings = {
   chooseSaveDirectory,
   get,
-  hotkeyStatus,
   openSaveDirectory,
   reset,
   update,

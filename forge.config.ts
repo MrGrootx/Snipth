@@ -4,6 +4,9 @@ import { MakerZIP } from "@electron-forge/maker-zip";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { VitePlugin } from "@electron-forge/plugin-vite";
 import type { ForgeConfig } from "@electron-forge/shared-types";
+import { buildKeyhook } from "./scripts/build-keyhook.mjs";
+
+const isWindows = process.platform === "win32";
 
 const config: ForgeConfig = {
   makers: [
@@ -15,6 +18,8 @@ const config: ForgeConfig = {
     asar: true,
     executableName: "Sniply",
     icon: "assets/icon",
+    // The Win + Shift + S helper ships next to the app's resources.
+    extraResource: isWindows ? ["native/bin/sniply-keyhook.exe"] : [],
     extendInfo: {
       NSScreenCaptureUsageDescription:
         "Sniply needs screen access to take screenshots.",
@@ -53,6 +58,13 @@ const config: ForgeConfig = {
       [FuseV1Options.OnlyLoadAppFromAsar]: true,
     }),
   ],
+  hooks: {
+    // Compile the Win + Shift + S helper before `start` and `package`.
+    generateAssets: () => {
+      buildKeyhook();
+      return Promise.resolve();
+    },
+  },
   rebuildConfig: {},
 };
 

@@ -1,7 +1,7 @@
 import {
   cancel,
   finish,
-  getFrame,
+  nextEvent,
   openScreenAccess,
   ready,
   screenAccess,
@@ -11,7 +11,7 @@ import {
 export const capture = {
   cancel,
   finish,
-  getFrame,
+  nextEvent,
   openScreenAccess,
   ready,
   screenAccess,

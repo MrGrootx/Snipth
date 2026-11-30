@@ -9,6 +9,7 @@ import {
 } from "./main/gallery/gallery-protocol";
 import { captureHotkey } from "./main/hotkey";
 import { settingsStore } from "./main/settings-store";
+import { snipShortcut } from "./main/shortcuts/snip-shortcut";
 import { createTray } from "./main/tray";
 import type { Settings } from "./shared/settings";
 
@@ -35,6 +36,12 @@ function applySettings(next: Settings, previous?: Settings) {
     if (!bound) {
       console.warn(`Could not register the capture hotkey "${next.hotkey}".`);
     }
+  }
+
+  if (next.replaceSnipShortcut !== previous?.replaceSnipShortcut) {
+    snipShortcut.configure(next.replaceSnipShortcut, () =>
+      captureService.start()
+    );
   }
 
   if (next.launchAtLogin !== previous?.launchAtLogin) {
@@ -83,6 +90,7 @@ app.whenReady().then(async () => {
     settingsStore.onChange(applySettings);
 
     createTray(showMainWindow);
+    captureService.prepare();
     if (!launchedAtLogin()) {
       showMainWindow();
     }
@@ -95,11 +103,12 @@ app.whenReady().then(async () => {
   }
 });
 
-app.on("window-all-closed", () => {
-});
+const keepRunningInTray = () => undefined;
+app.on("window-all-closed", keepRunningInTray);
 
 app.on("activate", () => showMainWindow());
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  snipShortcut.dispose();
 });

@@ -18,3 +18,27 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 export function formatDate(ms: number) {
   return dateFormat.format(ms);
 }
+
+const relativeFormat = new Intl.RelativeTimeFormat(undefined, {
+  numeric: "auto",
+});
+
+const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["second", 60],
+  ["minute", 60],
+  ["hour", 24],
+  ["day", 7],
+];
+
+export function formatRelative(ms: number, now = Date.now()) {
+  let value = Math.round((ms - now) / 1000);
+  for (const [unit, size] of RELATIVE_STEPS) {
+    if (Math.abs(value) < size) {
+      return unit === "second" && Math.abs(value) < 10
+        ? relativeFormat.format(0, "second")
+        : relativeFormat.format(value, unit);
+    }
+    value = Math.round(value / size);
+  }
+  return formatDate(ms);
+}

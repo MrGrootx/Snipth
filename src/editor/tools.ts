@@ -1,6 +1,9 @@
 import type { Point } from "@/shared/geometry";
 import { snapToAngle, snapToSquare } from "@/shared/geometry";
+import { distanceToSegment, furthestFromChord } from "./curve";
 import type { Shape } from "./shapes";
+
+const MIN_BEND = 6;
 
 export type ToolId =
   | "select"
@@ -12,22 +15,24 @@ export type ToolId =
   | "ellipse"
   | "text"
   | "counter"
+  | "emoji"
   | "pixelate";
 
-/** Tools that create a shape by pressing and dragging. */
 export type DragToolId = Exclude<ToolId, "select" | "text">;
 
 export interface Brush {
   color: string;
+  curved: boolean;
+  emoji: string;
   filled: boolean;
   size: number;
 }
 
-/** Single-key shortcuts, shown in tooltips and handled by the editor. */
 export const TOOL_KEYS: Record<ToolId, string> = {
   arrow: "A",
   counter: "N",
   ellipse: "E",
+  emoji: "J",
   line: "L",
   marker: "M",
   pen: "P",
@@ -47,17 +52,20 @@ export const TOOL_ORDER: readonly ToolId[] = [
   "ellipse",
   "text",
   "counter",
+  "emoji",
   "pixelate",
 ];
 
-/** Tools for which the "filled" toggle means something. */
 export function supportsFill(tool: ToolId) {
   return tool === "rect" || tool === "ellipse";
 }
 
-/** Shapes that ignore the color (only pixelate today). */
+export function supportsCurve(tool: ToolId) {
+  return tool === "line" || tool === "arrow";
+}
+
 export function usesColor(tool: ToolId) {
-  return tool !== "select" && tool !== "pixelate";
+  return tool !== "select" && tool !== "pixelate" && tool !== "emoji";
 }
 
 let lastId = 0;
@@ -80,12 +88,22 @@ export function startShape(
       return { ...base, kind: tool, points: [at] };
     case "line":
     case "arrow":
-      return { ...base, from: at, kind: tool, to: at };
+      return brush.curved
+        ? { ...base, from: at, kind: tool, to: at, trail: [at] }
+        : { ...base, from: at, kind: tool, to: at };
     case "rect":
     case "ellipse":
       return { ...base, filled: brush.filled, from: at, kind: tool, to: at };
     case "counter":
       return { ...base, at, kind: "counter", value: nextCounter };
+    case "emoji":
+      return {
+        at,
+        emoji: brush.emoji,
+        id: base.id,
+        kind: "emoji",
+        size: brush.size,
+      };
     case "pixelate":
       return {
         from: at,
@@ -119,21 +137,27 @@ export function extendShape(
       return { ...shape, points: [...shape.points, to] };
     }
     case "line":
-    case "arrow":
-      return { ...shape, to: constrain ? snapToAngle(shape.from, to) : to };
+    case "arrow": {
+      if (!shape.trail) {
+        return { ...shape, to: constrain ? snapToAngle(shape.from, to) : to };
+      }
+      const trail = [...shape.trail, to];
+      const via = furthestFromChord(trail, shape.from, to);
+      const bends = via && distanceToSegment(via, shape.from, to) >= MIN_BEND;
+      return { ...shape, to, trail, via: bends ? via : undefined };
+    }
     case "rect":
     case "ellipse":
     case "pixelate":
       return { ...shape, to: constrain ? snapToSquare(shape.from, to) : to };
     case "counter":
-      // Dragging a fresh counter places it precisely.
+    case "emoji":
       return { ...shape, at: to };
     default:
       return shape;
   }
 }
 
-/** Filters out accidental clicks that would leave an invisible shape. */
 export function isWorthKeeping(shape: Shape) {
   switch (shape.kind) {
     case "line":
@@ -153,4 +177,12 @@ export function isWorthKeeping(shape: Shape) {
     default:
       return true;
   }
+}
+
+export function finalizeShape(shape: Shape): Shape {
+  if ((shape.kind === "line" || shape.kind === "arrow") && shape.trail) {
+    const { trail: _trail, ...finished } = shape;
+    return finished;
+  }
+  return shape;
 }

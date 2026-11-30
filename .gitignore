@@ -102,3 +102,6 @@ out/
 
 # Tanstack
 .tanstack/
+
+# Native helper build output (built by scripts/build-keyhook.mjs)
+native/bin/

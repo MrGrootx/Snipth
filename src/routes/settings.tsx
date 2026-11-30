@@ -3,9 +3,10 @@ import { FolderOpen, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setTheme } from "@/actions/theme";
-import { HotkeyInput } from "@/components/hotkey-input";
 import { Page } from "@/components/page";
+import { ScreenshotShortcutRow } from "@/components/screenshot-shortcut-row";
 import { SettingRow, SettingsGroup } from "@/components/settings-group";
+import { SnipStatusBadge, SnipTestButton } from "@/components/shortcut-status";
 import { TooltipButton } from "@/components/tooltip-button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,12 +30,11 @@ import {
 
 function SettingsPage() {
   const { t } = useTranslation();
-  const isMac = usePlatform() === "darwin";
-  const { chooseFolder, hotkey, reset, settings, update } = useSettings();
+  const platform = usePlatform();
+  const { chooseFolder, hotkey, reset, settings, snip, update } = useSettings();
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains("dark")
   );
-  // The file name pattern is saved on blur, so typing stays smooth.
   const [pattern, setPattern] = useState("");
 
   useEffect(() => {
@@ -74,26 +74,55 @@ function SettingsPage() {
         </TooltipButton>
       </header>
 
-      <SettingsGroup title={t("settings.capture")}>
-        <SettingRow
-          hint={
-            hotkey && !hotkey.active ? (
-              <span className="text-destructive">
-                {t("settings.hotkeyUnavailable")}
+      <SettingsGroup title={t("shortcuts.title")}>
+        <ScreenshotShortcutRow
+          onChange={(value) => update({ hotkey: value })}
+          platform={platform}
+          status={hotkey}
+          value={settings.hotkey}
+        />
+        {snip ? (
+          <SettingRow
+            hint={
+              snip.state === "failed" ? (
+                <span className="text-destructive">
+                  {t("shortcuts.hint.failed", { detail: snip.detail ?? "" })}{" "}
+                  {t("shortcuts.fallback")}
+                </span>
+              ) : (
+                t(`shortcuts.hint.${snip.state}`)
+              )
+            }
+            label={
+              <span className="flex items-center gap-2">
+                {t("shortcuts.replaceSnip")}
+                <SnipStatusBadge status={snip} />
               </span>
-            ) : (
-              t("settings.hotkeyHint")
-            )
-          }
-          label={t("settings.hotkey")}
-        >
-          <HotkeyInput
-            invalid={hotkey ? !hotkey.active : false}
-            isMac={isMac}
-            onChange={(value) => update({ hotkey: value })}
-            value={settings.hotkey}
-          />
-        </SettingRow>
+            }
+          >
+            <Switch
+              aria-label={t("shortcuts.replaceSnip")}
+              checked={
+                settings.replaceSnipShortcut && snip.state !== "unsupported"
+              }
+              disabled={snip.state === "unsupported"}
+              onCheckedChange={(replaceSnipShortcut) =>
+                update({ replaceSnipShortcut })
+              }
+            />
+          </SettingRow>
+        ) : null}
+        {snip && snip.state !== "unsupported" ? (
+          <SettingRow
+            hint={`${t("shortcuts.testHint")} ${t("shortcuts.admin")}`}
+            label={t("shortcuts.testLabel")}
+          >
+            <SnipTestButton disabled={snip.state !== "active"} />
+          </SettingRow>
+        ) : null}
+      </SettingsGroup>
+
+      <SettingsGroup title={t("settings.capture")}>
         <SwitchRow
           checked={settings.showMagnifier}
           label={t("settings.magnifier")}
@@ -103,7 +132,7 @@ function SettingsPage() {
 
       <SettingsGroup title={t("settings.output")}>
         <SettingRow label={t("settings.saveFolder")}>
-          <div className="flex w-full max-w-sm items-center gap-2">
+          <div className="flex w-96 items-center gap-2">
             <Input
               readOnly
               title={settings.saveDirectory}
@@ -129,7 +158,7 @@ function SettingsPage() {
         >
           <Input
             aria-label={t("settings.fileName")}
-            className="max-w-sm"
+            className="w-72"
             onBlur={savePattern}
             onChange={(event) => setPattern(event.target.value)}
             onKeyDown={(event) =>
@@ -242,7 +271,6 @@ interface ColorButtonProps {
   value: string;
 }
 
-/** Shows the current color and opens the system color picker. */
 function ColorButton({ onChange, tooltip, value }: ColorButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 

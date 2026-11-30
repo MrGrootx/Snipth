@@ -20,7 +20,8 @@
     "test:unit": "vitest",
     "test:watch": "vitest watch",
     "typecheck": "tsc --noEmit",
-    "icons": "electron scripts/generate-icons.mjs"
+    "icons": "electron scripts/generate-icons.mjs",
+    "build:native": "node scripts/build-keyhook.mjs --force"
   },
   "overrides": {
     "@electron-forge/plugin-fuses": {
@@ -42,6 +43,7 @@
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
     "electron-squirrel-startup": "^1.0.1",
+    "emojibase-data": "^18.0.0",
     "i18next": "^27.1.5",
     "lucide-react": "^1.75.0",
     "radix-ui": "^1.8.1",

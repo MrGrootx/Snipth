@@ -7,7 +7,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   copyScreenshot,
   openScreenshot,
@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { usePlatformLabels } from "@/hooks/use-platform";
 import type { GalleryItem } from "@/shared/gallery";
 import { imageUrl, thumbnailUrl } from "@/shared/gallery";
 import { formatBytes, formatDate } from "./format";
@@ -32,7 +33,6 @@ interface ImageViewerProps {
   onIndexChange: (index: number | null) => void;
 }
 
-/** A quick look at one screenshot, with ← → to flip through the rest. */
 export function ImageViewer({
   index,
   items,
@@ -40,12 +40,7 @@ export function ImageViewer({
   onIndexChange,
 }: ImageViewerProps) {
   const item = index === null ? undefined : items[index];
-  const [fullLoaded, setFullLoaded] = useState(false);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset per image.
-  useEffect(() => {
-    setFullLoaded(false);
-  }, [item?.name]);
+  const { mod, trash } = usePlatformLabels();
 
   const step = (delta: number) => {
     if (index === null || items.length === 0) {
@@ -76,8 +71,6 @@ export function ImageViewer({
             copyScreenshot(item.name);
           }
         }}
-        // Focus the viewer itself (not its first button) so no tooltip pops
-        // up and Esc / arrow keys work straight away.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.focus();
@@ -101,7 +94,7 @@ export function ImageViewer({
               </div>
               <TooltipButton
                 onClick={() => copyScreenshot(item.name)}
-                shortcut={["Ctrl", "C"]}
+                shortcut={[mod, "C"]}
                 side="bottom"
                 size="icon-lg"
                 tooltip="Copy image"
@@ -132,7 +125,7 @@ export function ImageViewer({
                 shortcut={["Del"]}
                 side="bottom"
                 size="icon-lg"
-                tooltip="Move to trash"
+                tooltip={`Move to ${trash}`}
                 variant="destructive"
               >
                 <Trash2 />
@@ -154,7 +147,6 @@ export function ImageViewer({
             </header>
 
             <div className="relative min-h-0 flex-1 bg-black/40">
-              {/* The thumbnail shows instantly; the full image fades in on top. */}
               <img
                 alt=""
                 className="absolute inset-0 size-full object-contain p-4 blur-[2px]"
@@ -162,18 +154,7 @@ export function ImageViewer({
                 src={thumbnailUrl(item)}
                 width={item.w || undefined}
               />
-              {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: onLoad only reveals the full image. */}
-              <img
-                alt={item.name}
-                className="absolute inset-0 size-full object-contain p-4 transition-opacity duration-200"
-                decoding="async"
-                height={item.h || undefined}
-                key={item.name}
-                onLoad={() => setFullLoaded(true)}
-                src={imageUrl(item)}
-                style={{ opacity: fullLoaded ? 1 : 0 }}
-                width={item.w || undefined}
-              />
+              <FullImage item={item} key={item.name} />
 
               {items.length > 1 ? (
                 <>
@@ -206,5 +187,37 @@ export function ImageViewer({
         ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The full-resolution image, faded in once decoded. Keyed by file name, so
+ * each screenshot starts hidden while the blurred thumbnail shows beneath.
+ */
+function FullImage({ item }: { item: GalleryItem }) {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    imageRef.current
+      ?.decode()
+      .then(() => active && setReady(true))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <img
+      alt={item.name}
+      className="absolute inset-0 size-full object-contain p-4 transition-opacity duration-200"
+      height={item.h || undefined}
+      ref={imageRef}
+      src={imageUrl(item)}
+      style={{ opacity: ready ? 1 : 0 }}
+      width={item.w || undefined}
+    />
   );
 }

@@ -4,9 +4,8 @@ import { clamp } from "@/shared/geometry";
 import { MAX_STROKE_SIZE, MIN_STROKE_SIZE } from "@/shared/settings";
 import type { Shape } from "./shapes";
 import type { Brush, ToolId } from "./tools";
-import { isWorthKeeping, newShapeId } from "./tools";
+import { finalizeShape, isWorthKeeping, newShapeId } from "./tools";
 
-/** What the user is doing with the pointer right now. */
 export type Gesture = "none" | "selecting" | "moving" | "resizing" | "drawing";
 
 export interface TextDraft {
@@ -16,7 +15,6 @@ export interface TextDraft {
 
 export interface EditorState {
   brush: Brush;
-  /** The shape currently being drawn, not yet part of the history. */
   draft: Shape | null;
   gesture: Gesture;
   pointer: Point | null;
@@ -32,10 +30,6 @@ type Listener = () => void;
 
 const TRAILING_WHITESPACE = /\s+$/u;
 
-/**
- * Holds the editor's state outside React so pointer moves can update it at
- * full frame rate; components subscribe to the slices they render.
- */
 export class EditorStore {
   private state: EditorState;
   private readonly listeners = new Set<Listener>();
@@ -85,7 +79,6 @@ export class EditorStore {
     this.set({ brush: { ...this.state.brush, ...patch } });
   }
 
-  /** Grows or shrinks the brush, staying within the allowed sizes. */
   adjustBrushSize(delta: number) {
     const { size } = this.state.brush;
     const next = clamp(size + delta, MIN_STROKE_SIZE, MAX_STROKE_SIZE);
@@ -109,7 +102,7 @@ export class EditorStore {
     const { draft } = this.state;
     this.set({ draft: null });
     if (draft && isWorthKeeping(draft)) {
-      this.pushShape(draft);
+      this.pushShape(finalizeShape(draft));
     }
   }
 
@@ -124,7 +117,6 @@ export class EditorStore {
     }
   }
 
-  /** Turns the text being typed into a shape (if not empty) and closes the box. */
   commitText() {
     const { textDraft, brush } = this.state;
     if (!textDraft) {
@@ -175,7 +167,6 @@ export class EditorStore {
     });
   }
 
-  /** The number the next counter badge shows. */
   nextCounterValue() {
     return (
       this.state.shapes.filter((shape) => shape.kind === "counter").length + 1
@@ -209,10 +200,6 @@ export function useEditorStore() {
   return store;
 }
 
-/**
- * Subscribes to one slice of editor state. The selector must return a value
- * already in the state (or a primitive), never a freshly built object.
- */
 export function useEditor<T>(selector: (state: EditorState) => T): T {
   const store = useEditorStore();
   return useSyncExternalStore(store.subscribe, () =>

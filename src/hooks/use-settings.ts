@@ -1,48 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   chooseSaveDirectory,
-  getHotkeyStatus,
   getSettings,
+  getShortcutsStatus,
   resetSettings,
   updateSettings,
 } from "@/actions/settings";
 import type { Settings, SettingsPatch } from "@/shared/settings";
+import type { ShortcutsStatus } from "@/shared/shortcuts";
 
-interface HotkeyStatus {
-  accelerator: string | null;
-  active: boolean;
-}
-
-/**
- * The last values read, shared by every page. Switching tabs remounts the
- * page; starting from these avoids a blank flash while settings reload.
- */
 let lastSettings: Settings | null = null;
-let lastHotkey: HotkeyStatus | null = null;
+let lastShortcuts: ShortcutsStatus | null = null;
 
-/**
- * Loads settings from the main process and keeps them fresh: captures change
- * some values (e.g. the last used brush), so re-read when the window regains
- * focus.
- */
+/** The Win + Shift + S helper takes a moment to start; re-check briefly. */
+const STATUS_RECHECK_MS = [400, 1200, 3000];
+
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(lastSettings);
-  const [hotkey, setHotkey] = useState<HotkeyStatus | null>(lastHotkey);
+  const [shortcuts, setShortcuts] = useState<ShortcutsStatus | null>(
+    lastShortcuts
+  );
 
-  const store = useCallback((next: Settings, nextHotkey: HotkeyStatus) => {
-    lastSettings = next;
-    lastHotkey = nextHotkey;
-    setSettings(next);
-    setHotkey(nextHotkey);
+  const loadShortcuts = useCallback(async () => {
+    const next = await getShortcutsStatus();
+    lastShortcuts = next;
+    setShortcuts(next);
   }, []);
 
   const refresh = useCallback(async () => {
-    const [next, nextHotkey] = await Promise.all([
-      getSettings(),
-      getHotkeyStatus(),
-    ]);
-    store(next, nextHotkey);
-  }, [store]);
+    const next = await getSettings();
+    lastSettings = next;
+    setSettings(next);
+    await loadShortcuts();
+  }, [loadShortcuts]);
 
   useEffect(() => {
     refresh();
@@ -53,16 +43,23 @@ export function useSettings() {
   const apply = useCallback(
     async (change: Promise<Settings>) => {
       const next = await change;
-      store(next, await getHotkeyStatus());
+      lastSettings = next;
+      setSettings(next);
+      await loadShortcuts();
+      for (const delay of STATUS_RECHECK_MS) {
+        setTimeout(loadShortcuts, delay);
+      }
     },
-    [store]
+    [loadShortcuts]
   );
 
   return {
     chooseFolder: () => apply(chooseSaveDirectory()),
-    hotkey,
+    hotkey: shortcuts?.hotkey ?? null,
+    refreshShortcuts: loadShortcuts,
     reset: () => apply(resetSettings()),
     settings,
+    snip: shortcuts?.snip ?? null,
     update: (patch: SettingsPatch) => apply(updateSettings(patch)),
   };
 }

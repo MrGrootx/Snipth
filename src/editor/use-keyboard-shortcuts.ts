@@ -23,13 +23,15 @@ const ARROWS: Record<string, { x: number; y: number }> = {
   ArrowUp: { x: 0, y: -1 },
 };
 
-function isTyping(target: EventTarget | null) {
+function belongsToControl(target: EventTarget | null) {
   return (
-    target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLInputElement ||
+    (target instanceof Element &&
+      target.closest("[data-editor-popover]") !== null)
   );
 }
 
-/** Shortcuts used with Ctrl (Windows) or ⌘ (macOS); both work everywhere. */
 function modifierShortcuts(
   store: EditorStore,
   actions: CaptureActions,
@@ -51,7 +53,6 @@ function modifierShortcuts(
   };
 }
 
-/** Shortcuts used without a modifier. */
 function plainShortcuts(
   store: EditorStore,
   actions: CaptureActions,
@@ -87,7 +88,6 @@ function plainShortcuts(
   return shortcuts;
 }
 
-/** Wires the editor's keyboard shortcuts to the window. */
 export function useKeyboardShortcuts(actions: CaptureActions, view: Size) {
   const store = useEditorStore();
 
@@ -96,8 +96,7 @@ export function useKeyboardShortcuts(actions: CaptureActions, view: Size) {
     const withoutModifier = plainShortcuts(store, actions, view);
 
     const onKeyDown = (event: KeyboardEvent) => {
-      // The text box handles its own keys (Enter, Escape, …).
-      if (isTyping(event.target) || event.altKey) {
+      if (belongsToControl(event.target) || event.altKey) {
         return;
       }
 

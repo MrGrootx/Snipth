@@ -2,7 +2,13 @@ import { describe, expect, test } from "vitest";
 import { EditorStore } from "@/editor/editor-store";
 import { extendShape, startShape } from "@/editor/tools";
 
-const brush = { color: "#ff0000", filled: false, size: 4 };
+const brush = {
+  color: "#ff0000",
+  curved: false,
+  emoji: "👍",
+  filled: false,
+  size: 4,
+};
 
 function drawRect(store: EditorStore, size: number) {
   store.beginDraft(startShape("rect", { x: 0, y: 0 }, brush, 1));

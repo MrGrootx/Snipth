@@ -1,12 +1,13 @@
 import { ipc } from "@/ipc/manager";
 import type { FinishCaptureInput } from "@/shared/capture";
 
-export function startCapture(delaySeconds = 0) {
-  return ipc.client.capture.start({ delaySeconds });
+export function startCapture() {
+  return ipc.client.capture.start();
 }
 
-export function getCaptureFrame() {
-  return ipc.client.capture.getFrame();
+/** Waits for this overlay's next capture frame, or the end of a capture. */
+export function nextOverlayEvent() {
+  return ipc.client.capture.nextEvent();
 }
 
 export function revealCapture() {

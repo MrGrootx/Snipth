@@ -9,7 +9,6 @@ import { pinService } from "./output/pin-service";
 import { settingsStore } from "./settings-store";
 
 const isMac = process.platform === "darwin";
-const DELAYS = [3, 5, 10] as const;
 
 let tray: Tray | null = null;
 
@@ -37,14 +36,6 @@ function buildMenu(showMainWindow: () => void) {
       click: () => captureService.start(),
       enabled: !captureService.isBusy,
       label: `Take screenshot${hotkeyLabel}`,
-    },
-    {
-      enabled: !captureService.isBusy,
-      label: "Take screenshot after",
-      submenu: DELAYS.map((seconds) => ({
-        click: () => captureService.start(seconds),
-        label: `${seconds} seconds`,
-      })),
     },
     { type: "separator" },
     {

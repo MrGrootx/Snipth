@@ -4,11 +4,6 @@ import type { ScreenAccess } from "@/shared/capture";
 const MAC_SCREEN_PRIVACY_URL =
   "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
 
-/**
- * macOS only hands out real screen pixels once the user allows Screen
- * Recording; without it captures contain just the wallpaper. Windows has no
- * such gate.
- */
 export function getScreenAccess(): ScreenAccess {
   if (process.platform !== "darwin") {
     return "granted";
@@ -18,7 +13,6 @@ export function getScreenAccess(): ScreenAccess {
   if (status === "granted") {
     return "granted";
   }
-  // "not-determined" means macOS will ask on the first capture attempt.
   return status === "not-determined" ? "unknown" : "denied";
 }
 
@@ -28,7 +22,6 @@ export function openScreenAccessSettings() {
   }
 }
 
-/** Explains a missing permission and offers to open System Settings. */
 export async function explainMissingScreenAccess() {
   const { response } = await dialog.showMessageBox({
     buttons: ["Open System Settings", "Cancel"],

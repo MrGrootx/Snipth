@@ -13,8 +13,12 @@ export function resetSettings() {
   return ipc.client.settings.reset();
 }
 
-export function getHotkeyStatus() {
-  return ipc.client.settings.hotkeyStatus();
+export function getShortcutsStatus() {
+  return ipc.client.shortcuts.status();
+}
+
+export function testSnipShortcut(timeoutMs = 10_000) {
+  return ipc.client.shortcuts.test({ timeoutMs });
 }
 
 export function chooseSaveDirectory() {

@@ -7,18 +7,23 @@ function notifyFailure(title: string, error: unknown) {
   console.error(title, error);
   notify({
     body: error instanceof Error ? error.message : String(error),
-    // Failures are always worth showing, whatever the notification setting.
     settings: { ...settingsStore.get(), showNotifications: true },
     title,
   });
 }
 
-/** Copies a finished capture and lets the user know. */
+const PASTE_KEYS = process.platform === "darwin" ? "⌘V" : "Ctrl+V";
+
+function dimensions(image: NativeImage) {
+  const { height, width } = image.getSize();
+  return `${width} × ${height}`;
+}
+
 export async function deliverToClipboard(image: NativeImage) {
   try {
     await copyImage(image);
     notify({
-      body: "Paste it anywhere with Ctrl+V / ⌘V.",
+      body: `Your ${dimensions(image)} screenshot is ready. Press ${PASTE_KEYS} to paste it into any app.`,
       settings: settingsStore.get(),
       title: "Screenshot copied",
     });
@@ -27,7 +32,6 @@ export async function deliverToClipboard(image: NativeImage) {
   }
 }
 
-/** Saves a finished capture (optionally also copying it) and lets the user know. */
 export async function deliverToDisk(image: NativeImage) {
   const settings = settingsStore.get();
 
@@ -40,7 +44,7 @@ export async function deliverToDisk(image: NativeImage) {
       await copyImage(image);
     }
     notify({
-      body: `${path.basename(filePath)} — click to show in folder.`,
+      body: `Saved as ${path.basename(filePath)} (${dimensions(image)}).${settings.copyOnSave ? ` Also copied: press ${PASTE_KEYS} to paste.` : ""} Click to open the folder.`,
       onClick: () => revealFile(filePath),
       settings,
       title: settings.copyOnSave
