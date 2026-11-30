@@ -4,10 +4,15 @@ import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import { updateAppLanguage } from "./actions/language";
 import { syncWithLocalTheme } from "./actions/theme";
+import { TooltipProvider } from "./components/ui/tooltip";
+import { EditorView } from "./editor/editor-view";
+import { PinView } from "./pin/pin-view";
+import type { View } from "./shared/capture";
+import { VIEWS } from "./shared/capture";
 import { router } from "./utils/routes";
 import "./localization/i18n";
 
-export default function App() {
+function MainApp() {
   const { i18n } = useTranslation();
 
   useEffect(() => {
@@ -15,16 +20,35 @@ export default function App() {
     updateAppLanguage(i18n);
   }, [i18n]);
 
-  return <RouterProvider router={router} />;
+  return (
+    <TooltipProvider delayDuration={400}>
+      <RouterProvider router={router} />
+    </TooltipProvider>
+  );
+}
+
+function currentView(): View {
+  const view = new URLSearchParams(window.location.search).get("view");
+  return Object.values(VIEWS).find((item) => item === view) ?? VIEWS.main;
+}
+
+function Root() {
+  switch (currentView()) {
+    case VIEWS.editor:
+      return <EditorView />;
+    case VIEWS.pin:
+      return <PinView />;
+    default:
+      return <MainApp />;
+  }
 }
 
 const container = document.querySelector("#app");
 if (!container) {
   throw new Error('Root element with id "app" not found');
 }
-const root = createRoot(container);
-root.render(
+createRoot(container).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>
 );

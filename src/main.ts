@@ -1,94 +1,105 @@
-import path from "node:path";
-import { app, BrowserWindow } from "electron";
-import { ipcMain } from "electron/main";
-import {
-  installExtension,
-  REACT_DEVELOPER_TOOLS,
-} from "electron-devtools-installer";
-import { UpdateSourceType, updateElectronApp } from "update-electron-app";
-import { ipcContext } from "@/ipc/context";
+import { app, globalShortcut, ipcMain } from "electron";
+import started from "electron-squirrel-startup";
 import { IPC_CHANNELS, inDevelopment } from "./constants";
-import { getBasePath } from "./utils/path";
+import { showMainWindow } from "./main/app-window";
+import { captureService } from "./main/capture/capture-service";
+import {
+  handleGalleryProtocol,
+  registerGalleryScheme,
+} from "./main/gallery/gallery-protocol";
+import { captureHotkey } from "./main/hotkey";
+import { settingsStore } from "./main/settings-store";
+import { createTray } from "./main/tray";
+import type { Settings } from "./shared/settings";
 
-function createWindow() {
-  const basePath = getBasePath();
-  const preload = path.join(basePath, "preload.cjs");
-  const mainWindow = new BrowserWindow({
-    height: 600,
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
-    trafficLightPosition:
-      process.platform === "darwin" ? { x: 5, y: 5 } : undefined,
-    webPreferences: {
-      contextIsolation: true,
-      devTools: inDevelopment,
-      nodeIntegration: true,
-      nodeIntegrationInSubFrames: false,
+const isMac = process.platform === "darwin";
+const START_HIDDEN_FLAG = "--hidden";
 
-      preload,
-    },
-    width: 800,
-  });
-  ipcContext.setMainWindow(mainWindow);
+if (started) {
+  app.quit();
+}
 
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    mainWindow.loadFile(
-      path.join(basePath, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`)
-    );
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+registerGalleryScheme();
+
+app.on("second-instance", () => showMainWindow());
+
+app.setAppUserModelId("com.sniply.app");
+
+function applySettings(next: Settings, previous?: Settings) {
+  if (next.hotkey !== previous?.hotkey) {
+    const bound = captureHotkey.bind(next.hotkey, () => captureService.start());
+    if (!bound) {
+      console.warn(`Could not register the capture hotkey "${next.hotkey}".`);
+    }
+  }
+
+  if (next.launchAtLogin !== previous?.launchAtLogin) {
+    app.setLoginItemSettings({
+      args: [START_HIDDEN_FLAG],
+      openAtLogin: next.launchAtLogin,
+    });
   }
 }
 
-async function installExtensions() {
-  try {
-    const result = await installExtension(REACT_DEVELOPER_TOOLS);
-    console.log(`Extensions installed successfully: ${result.name}`);
-  } catch {
-    console.error("Failed to install extensions");
+function launchedAtLogin() {
+  if (isMac) {
+    return app.getLoginItemSettings().wasOpenedAtLogin;
   }
+  return process.argv.includes(START_HIDDEN_FLAG);
 }
 
-function checkForUpdates() {
-  updateElectronApp({
-    updateSource: {
-      repo: "LuanRoger/electron-shadcn",
-      type: UpdateSourceType.ElectronPublicUpdateService,
-    },
-  });
-}
-
-async function setupORPC() {
+async function setupIpc() {
   const { rpcHandler } = await import("./ipc/handler");
 
   ipcMain.on(IPC_CHANNELS.START_ORPC_SERVER, (event) => {
     const [serverPort] = event.ports;
 
     serverPort.start();
-    rpcHandler.upgrade(serverPort);
+    rpcHandler.upgrade(serverPort, { context: { sender: event.sender } });
   });
+}
+
+async function installDevTools() {
+  try {
+    const { installExtension, REACT_DEVELOPER_TOOLS } = await import(
+      "electron-devtools-installer"
+    );
+    await installExtension(REACT_DEVELOPER_TOOLS);
+  } catch {
+    console.error("Failed to install React DevTools.");
+  }
 }
 
 app.whenReady().then(async () => {
   try {
-    createWindow();
-    await installExtensions();
-    checkForUpdates();
-    await setupORPC();
+    await setupIpc();
+    handleGalleryProtocol();
+
+    applySettings(settingsStore.get());
+    settingsStore.onChange(applySettings);
+
+    createTray(showMainWindow);
+    if (!launchedAtLogin()) {
+      showMainWindow();
+    }
+
+    if (inDevelopment) {
+      await installDevTools();
+    }
   } catch (error) {
     console.error("Error during app initialization:", error);
   }
 });
 
-//osX only
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
-  }
 });
 
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
+app.on("activate", () => showMainWindow());
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
 });
-//osX only ends

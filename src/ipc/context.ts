@@ -1,27 +1,19 @@
-import { os } from "@orpc/server";
-import type { BrowserWindow } from "electron";
+import { ORPCError, os } from "@orpc/server";
+import type { WebContents } from "electron";
+import { BrowserWindow } from "electron";
 
-class IPCContext {
-  mainWindow: BrowserWindow | undefined;
-
-  setMainWindow(window: BrowserWindow) {
-    this.mainWindow = window;
-  }
-
-  get mainWindowContext() {
-    const window = this.mainWindow;
-    if (!window) {
-      throw new Error("Main window is not set in IPC context.");
-    }
-
-    return os.middleware(({ next }) =>
-      next({
-        context: {
-          window,
-        },
-      })
-    );
-  }
+/** Every IPC call knows which renderer sent it. */
+export interface IpcContext {
+  sender: WebContents;
 }
 
-export const ipcContext = new IPCContext();
+export const procedure = os.$context<IpcContext>();
+
+/** Adds the sender's BrowserWindow to the context. */
+export const withWindow = procedure.middleware(({ context, next }) => {
+  const window = BrowserWindow.fromWebContents(context.sender);
+  if (!window) {
+    throw new ORPCError("NOT_FOUND", { message: "Sender has no window." });
+  }
+  return next({ context: { window } });
+});

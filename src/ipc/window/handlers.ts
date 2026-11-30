@@ -1,19 +1,13 @@
-import { os } from "@orpc/server";
-import { ipcContext } from "../context";
+import { procedure, withWindow } from "../context";
 
-export const minimizeWindow = os
-  .use(ipcContext.mainWindowContext)
+export const minimizeWindow = procedure
+  .use(withWindow)
+  .handler(({ context }) => context.window.minimize());
+
+export const maximizeWindow = procedure
+  .use(withWindow)
   .handler(({ context }) => {
     const { window } = context;
-
-    window.minimize();
-  });
-
-export const maximizeWindow = os
-  .use(ipcContext.mainWindowContext)
-  .handler(({ context }) => {
-    const { window } = context;
-
     if (window.isMaximized()) {
       window.unmaximize();
     } else {
@@ -21,10 +15,6 @@ export const maximizeWindow = os
     }
   });
 
-export const closeWindow = os
-  .use(ipcContext.mainWindowContext)
-  .handler(({ context }) => {
-    const { window } = context;
-
-    window.close();
-  });
+export const closeWindow = procedure
+  .use(withWindow)
+  .handler(({ context }) => context.window.close());

@@ -1,10 +1,5 @@
-import {
-  type ElectronApplication,
-  _electron as electron,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
+import { _electron as electron, expect, test } from "@playwright/test";
 import { findLatestBuild, parseElectronApp } from "electron-playwright-helpers";
 
 /*
@@ -39,9 +34,8 @@ test.beforeAll(async () => {
 test("renders the first page", async () => {
   const page: Page = await electronApp.firstWindow();
 
-  const title = await page.waitForSelector("h1");
-  const text = await title.textContent();
-  expect(text).toBe("electron-shadcn");
+  // The app name lives in the custom title bar.
+  await expect(page.getByText("Sniply", { exact: true })).toBeVisible();
 
   const version = await electronApp.evaluate(({ app }) => app.getVersion());
   await expect(page.getByText(`v${version}`, { exact: true })).toBeVisible();

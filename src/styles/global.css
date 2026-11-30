@@ -132,4 +132,9 @@
   .draglayer {
     -webkit-app-region: drag;
   }
+
+  /* Buttons and links inside a drag area must stay clickable. */
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
 }

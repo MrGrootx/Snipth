@@ -1,15 +1,12 @@
-import type React from "react";
-import DragWindowRegion from "@/components/drag-window-region";
+import type { ReactNode } from "react";
+import { TitleBar } from "@/components/title-bar";
 
-export default function BaseLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** Title bar on top; each page decides how its own content scrolls. */
+export default function BaseLayout({ children }: { children: ReactNode }) {
   return (
-    <>
-      <DragWindowRegion title="electron-shadcn" />
-      <main className="h-screen p-2 pb-20">{children}</main>
-    </>
+    <div className="flex h-screen flex-col">
+      <TitleBar />
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
   );
 }

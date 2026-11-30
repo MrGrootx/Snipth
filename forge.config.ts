@@ -1,6 +1,4 @@
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
-import { MakerDeb } from "@electron-forge/maker-deb";
-import { MakerRpm } from "@electron-forge/maker-rpm";
 import { MakerSquirrel } from "@electron-forge/maker-squirrel";
 import { MakerZIP } from "@electron-forge/maker-zip";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
@@ -9,13 +7,19 @@ import type { ForgeConfig } from "@electron-forge/shared-types";
 
 const config: ForgeConfig = {
   makers: [
-    new MakerSquirrel({}),
+    new MakerSquirrel({ name: "Sniply", setupIcon: "assets/icon.ico" }),
     new MakerZIP({}, ["darwin"]),
-    new MakerRpm({}),
-    new MakerDeb({}),
   ],
   packagerConfig: {
+    appBundleId: "com.sniply.app",
     asar: true,
+    executableName: "Sniply",
+    icon: "assets/icon",
+    extendInfo: {
+      NSScreenCaptureUsageDescription:
+        "Sniply needs screen access to take screenshots.",
+    },
+    name: "Sniply",
   },
   plugins: [
     new VitePlugin({
@@ -48,23 +52,6 @@ const config: ForgeConfig = {
       [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
       [FuseV1Options.OnlyLoadAppFromAsar]: true,
     }),
-  ],
-  publishers: [
-    {
-      config: {
-        draft: true,
-        prerelease: false,
-        repository: {
-          name: "electron-shadcn",
-          owner: "LuanRoger",
-        },
-      },
-      /*
-       * Publish release on GitHub as draft.
-       * Remember to manually publish it on GitHub website after verifying everything is correct.
-       */
-      name: "@electron-forge/publisher-github",
-    },
   ],
   rebuildConfig: {},
 };

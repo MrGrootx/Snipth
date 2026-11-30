@@ -1,8 +1,8 @@
 {
-  "name": "electron-shadcn",
-  "version": "1.4.2",
+  "name": "sniply",
+  "version": "0.1.0",
   "private": true,
-  "description": "Electron Forge with shadcn-ui (Vite + Typescript)",
+  "description": "Fast screenshot and annotation tool for Windows and macOS",
   "license": "MIT",
   "author": "ROG <luanroger.dev@gmail.com>",
   "main": ".vite/build/main.cjs",
@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "test:unit": "vitest",
     "test:watch": "vitest watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "icons": "electron scripts/generate-icons.mjs"
   },
   "overrides": {
     "@electron-forge/plugin-fuses": {
@@ -36,6 +37,7 @@
     "@tanstack/react-query": "^5.108.1",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-router-devtools": "^1.167.3",
+    "@tanstack/react-virtual": "^3.14.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
@@ -48,15 +50,12 @@
     "react-i18next": "^18.0.2",
     "shadcn": "^4.23.0",
     "tailwind-merge": "^3.7.1",
-    "update-electron-app": "^3.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@babel/core": "^8.1.2",
     "@biomejs/biome": "^2.6.8",
     "@electron-forge/cli": "^8.0.1",
-    "@electron-forge/maker-deb": "^8.0.1",
-    "@electron-forge/maker-rpm": "^8.0.1",
     "@electron-forge/maker-squirrel": "^8.0.1",
     "@electron-forge/maker-zip": "^8.0.1",
     "@electron-forge/plugin-auto-unpack-natives": "^8.0.1",
@@ -90,5 +89,5 @@
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
-  "productName": "electron-shadcn"
+  "productName": "Sniply"
 }
