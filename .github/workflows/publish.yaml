@@ -12,16 +12,19 @@ jobs:
       - name: Checkout git repo
         uses: actions/checkout@v7
 
-      - name: Install Node and NPM
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
-      - name: Install and build
-        run: npm ci
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Publish Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run publish
+        run: pnpm run publish

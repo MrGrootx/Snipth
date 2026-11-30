@@ -1,41 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <title>Sniply</title>
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b2b30"/>
-      <stop offset="1" stop-color="#121214"/>
+    <linearGradient id="tile" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#2b2b30" />
+      <stop offset="1" stop-color="#121214" />
     </linearGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0.03"/>
+    <linearGradient id="rim" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.03" />
     </linearGradient>
   </defs>
 
   <!-- Tile -->
-  <rect id="tile-shape" x="16" y="16" width="480" height="480" rx="112" fill="url(#tile)"/>
-  <rect id="tile-rim" x="17.5" y="17.5" width="477" height="477" rx="110.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <rect
+    fill="url(#tile)"
+    height="480"
+    id="tile-shape"
+    rx="112"
+    width="480"
+    x="16"
+    y="16"
+  />
+  <rect
+    fill="none"
+    height="477"
+    id="tile-rim"
+    rx="110.5"
+    stroke="url(#rim)"
+    stroke-width="3"
+    width="477"
+    x="17.5"
+    y="17.5"
+  />
 
-  <g id="glyph" fill="none" stroke="#f5f5f7" stroke-linecap="round" stroke-linejoin="round">
+  <g
+    fill="none"
+    id="glyph"
+    stroke="#f5f5f7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
     <!-- Corner brackets -->
     <g stroke-width="26">
-      <path d="M100 178V140a36 36 0 0 1 36-36h38"/>
-      <path d="M412 178V140a36 36 0 0 0-36-36h-38"/>
-      <path d="M100 334v38a36 36 0 0 0 36 36h38"/>
-      <path d="M412 334v38a36 36 0 0 1-36 36h-38"/>
+      <path d="M100 178V140a36 36 0 0 1 36-36h38" />
+      <path d="M412 178V140a36 36 0 0 0-36-36h-38" />
+      <path d="M100 334v38a36 36 0 0 0 36 36h38" />
+      <path d="M412 334v38a36 36 0 0 1-36 36h-38" />
     </g>
 
     <!-- Selection with handles -->
-    <rect id="dashes" x="164" y="166" width="184" height="176" stroke-width="9" stroke-dasharray="18 14" stroke-dashoffset="-16"/>
-    <g id="handles" fill="#f5f5f7" stroke="none">
-      <rect x="154" y="156" width="20" height="20" rx="4"/>
-      <rect x="338" y="156" width="20" height="20" rx="4"/>
-      <rect x="154" y="332" width="20" height="20" rx="4"/>
+    <rect
+      height="176"
+      id="dashes"
+      stroke-dasharray="18 14"
+      stroke-dashoffset="-16"
+      stroke-width="9"
+      width="184"
+      x="164"
+      y="166"
+    />
+    <g fill="#f5f5f7" id="handles" stroke="none">
+      <rect height="20" rx="4" width="20" x="154" y="156" />
+      <rect height="20" rx="4" width="20" x="338" y="156" />
+      <rect height="20" rx="4" width="20" x="154" y="332" />
     </g>
 
     <!-- Picture: sun and mountains -->
-    <circle cx="300" cy="212" r="21" fill="#f5f5f7" stroke="none"/>
-    <path d="M186 322 238 252l34 44 22-26 46 52Z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="8"/>
+    <circle cx="300" cy="212" fill="#f5f5f7" r="21" stroke="none" />
+    <path
+      d="M186 322 238 252l34 44 22-26 46 52Z"
+      fill="#f5f5f7"
+      stroke="#f5f5f7"
+      stroke-width="8"
+    />
   </g>
 
   <!-- Cursor, outlined in the tile color so it reads over the picture -->
-  <path id="cursor" d="M322 298v74l18-17 13 30 15-6-13-29h24Z" fill="#f5f5f7" stroke="#141416" stroke-width="9" stroke-linejoin="round" paint-order="stroke"/>
+  <path
+    d="M322 298v74l18-17 13 30 15-6-13-29h24Z"
+    fill="#f5f5f7"
+    id="cursor"
+    paint-order="stroke"
+    stroke="#141416"
+    stroke-linejoin="round"
+    stroke-width="9"
+  />
 </svg>

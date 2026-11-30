@@ -64,7 +64,6 @@ interface CachedSize {
   w: number;
 }
 
-
 class GalleryIndex {
   private sizes = new Map<string, CachedSize>();
   private sizesLoading: Promise<void> | null = null;
@@ -114,7 +113,6 @@ class GalleryIndex {
     }
   }
 
-
   private pruneThumbnails(directory: string, items: readonly GalleryItem[]) {
     const now = Date.now();
     if (now - this.lastPruneAt < PRUNE_INTERVAL_MS) {
@@ -151,7 +149,6 @@ class GalleryIndex {
     return { deleted: names.length - failed.length, failed };
   }
 
- 
   async thumbnailFor(name: string, signal?: AbortSignal): Promise<string> {
     const file = resolveScreenshot(name);
     const info = await stat(file);
@@ -276,7 +273,6 @@ async function readSizeFromFile(file: string) {
     await handle.close();
   }
 }
-
 
 async function createThumbnail(file: string) {
   try {

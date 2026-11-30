@@ -33,7 +33,6 @@ interface ImageViewerProps {
   onIndexChange: (index: number | null) => void;
 }
 
-
 const NAV_BUTTON_CLASS =
   "absolute inset-y-0 my-auto size-11 rounded-full active:not-aria-[haspopup]:translate-y-0 [&_svg:not([class*='size-'])]:size-5";
 
@@ -193,7 +192,6 @@ export function ImageViewer({
     </Dialog>
   );
 }
-
 
 function FullImage({ item }: { item: GalleryItem }) {
   const imageRef = useRef<HTMLImageElement>(null);

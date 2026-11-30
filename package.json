@@ -7,9 +7,11 @@
   "author": "ROG <luanroger.dev@gmail.com>",
   "main": ".vite/build/main.cjs",
   "scripts": {
+    "build:native": "node scripts/build-keyhook.mjs --force",
     "bump-ui": "tsx ./scripts/bump-ui.ts",
     "check": "ultracite check",
     "fix": "ultracite fix",
+    "icons": "electron scripts/generate-icons.mjs",
     "make": "electron-forge make",
     "package": "electron-forge package",
     "publish": "electron-forge publish",
@@ -19,9 +21,7 @@
     "test:e2e": "playwright test",
     "test:unit": "vitest",
     "test:watch": "vitest watch",
-    "typecheck": "tsc --noEmit",
-    "icons": "electron scripts/generate-icons.mjs",
-    "build:native": "node scripts/build-keyhook.mjs --force"
+    "typecheck": "tsc --noEmit"
   },
   "overrides": {
     "@electron-forge/plugin-fuses": {
@@ -91,5 +91,6 @@
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
+  "packageManager": "pnpm@10.8.0",
   "productName": "Sniply"
 }

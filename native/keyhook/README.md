@@ -23,10 +23,10 @@ hook (`WH_KEYBOARD_LL`), which runs before Windows acts on a key press:
 
 Protocol, one line per message:
 
-| Direction | Message |
-| --- | --- |
+| Direction       | Message                                                                                |
+| --------------- | -------------------------------------------------------------------------------------- |
 | helper → Sniply | `ready <pid>`, `shortcut`, `focus ok\|failed\|missing`, `error <reason> <code>`, `bye` |
-| Sniply → helper | `focus <hwnd>`, `quit` (closing stdin also quits) |
+| Sniply → helper | `focus <hwnd>`, `quit` (closing stdin also quits)                                      |
 
 ## Lifecycle
 
