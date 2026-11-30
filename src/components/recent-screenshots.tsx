@@ -49,14 +49,21 @@ export function RecentScreenshots() {
 
   return (
     <section className="flex flex-col gap-2">
-      <header className="flex items-center justify-between px-1">
+      {/* The button overlaps the row's spacing (negative margin) so this
+          heading row is as tall as the other sections' plain headings, and
+          the gaps around every section heading match. */}
+      <header className="flex h-4 items-center justify-between px-1">
         <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           {t("recent.title")}
         </h2>
-        {gallery.loading ? <Skeleton className="h-6 w-24" /> : null}
+        {gallery.loading ? <Skeleton className="-my-1 h-6 w-24" /> : null}
         {!gallery.loading && gallery.total > 0 ? (
           <Link
-            className={buttonVariants({ size: "sm", variant: "ghost" })}
+            className={buttonVariants({
+              className: "-my-1.5",
+              size: "sm",
+              variant: "ghost",
+            })}
             to="/gallery"
           >
             {t("recent.viewAll", { count: gallery.total })}
