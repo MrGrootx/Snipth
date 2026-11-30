@@ -10,7 +10,11 @@ const isWindows = process.platform === "win32";
 
 const config: ForgeConfig = {
   makers: [
-    new MakerSquirrel({ name: "Sniply", setupIcon: "assets/icon.ico" }),
+    new MakerSquirrel({
+      loadingGif: "assets/installing.gif",
+      name: "Sniply",
+      setupIcon: "assets/icon.ico",
+    }),
     new MakerZIP({}, ["darwin"]),
   ],
   packagerConfig: {
@@ -18,7 +22,6 @@ const config: ForgeConfig = {
     asar: true,
     executableName: "Sniply",
     icon: "assets/icon",
-    // The Win + Shift + S helper ships next to the app's resources.
     extraResource: isWindows ? ["native/bin/sniply-keyhook.exe"] : [],
     extendInfo: {
       NSScreenCaptureUsageDescription:
@@ -59,7 +62,6 @@ const config: ForgeConfig = {
     }),
   ],
   hooks: {
-    // Compile the Win + Shift + S helper before `start` and `package`.
     generateAssets: () => {
       buildKeyhook();
       return Promise.resolve();

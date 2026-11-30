@@ -3,6 +3,7 @@ import { BrowserWindow, Menu } from "electron";
 import { VIEWS } from "@/shared/capture";
 import type { Point, Rect, Size } from "@/shared/geometry";
 import { clamp } from "@/shared/geometry";
+import { appIcon } from "../app-icon";
 import { loadView, secureWebPreferences } from "../renderer-url";
 import { deliverToClipboard, deliverToDisk } from "./deliver";
 
@@ -18,10 +19,7 @@ interface Pin {
   zoom: number;
 }
 
-/**
- * Pins are small always-on-top windows that keep a capture floating over
- * other apps, e.g. to use it as a reference while working.
- */
+
 class PinService {
   private readonly pins = new Map<number, Pin>();
 
@@ -37,6 +35,7 @@ class PinService {
       frame: false,
       fullscreenable: false,
       hasShadow: true,
+      icon: process.platform === "darwin" ? undefined : appIcon(),
       maximizable: false,
       minimizable: false,
       resizable: false,
@@ -67,7 +66,6 @@ class PinService {
     );
   }
 
-  /** Zooms in (`steps > 0`) or out, keeping the pin's top-left corner fixed. */
   zoom(sender: WebContents, steps: number) {
     const pin = this.require(sender);
     pin.zoom = clamp(pin.zoom * ZOOM_STEP ** steps, MIN_ZOOM, MAX_ZOOM);
@@ -130,7 +128,6 @@ class PinService {
   }
 }
 
-/** Resizes a pin to its zoom level, keeping its top-left corner fixed. */
 function applyZoom(pin: Pin) {
   const [x, y] = pin.window.getPosition();
   pin.window.setBounds({

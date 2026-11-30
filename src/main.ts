@@ -16,20 +16,6 @@ import type { Settings } from "./shared/settings";
 const isMac = process.platform === "darwin";
 const START_HIDDEN_FLAG = "--hidden";
 
-if (started) {
-  app.quit();
-}
-
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-}
-
-registerGalleryScheme();
-
-app.on("second-instance", () => showMainWindow());
-
-app.setAppUserModelId("com.sniply.app");
-
 function applySettings(next: Settings, previous?: Settings) {
   if (next.hotkey !== previous?.hotkey) {
     const bound = captureHotkey.bind(next.hotkey, () => captureService.start());
@@ -81,34 +67,55 @@ async function installDevTools() {
   }
 }
 
-app.whenReady().then(async () => {
-  try {
-    await setupIpc();
-    handleGalleryProtocol();
+function start() {
+  registerGalleryScheme();
 
-    applySettings(settingsStore.get());
-    settingsStore.onChange(applySettings);
+  app.setAppUserModelId(
+    app.isPackaged ? "com.squirrel.Sniply.Sniply" : "com.sniply.app"
+  );
 
-    createTray(showMainWindow);
-    captureService.prepare();
-    if (!launchedAtLogin()) {
-      showMainWindow();
+  app.on("second-instance", () => showMainWindow());
+
+  app.whenReady().then(async () => {
+    try {
+      await setupIpc();
+      handleGalleryProtocol();
+
+      applySettings(settingsStore.get());
+      settingsStore.onChange(applySettings);
+
+      createTray(showMainWindow);
+      captureService.prepare();
+      if (!launchedAtLogin()) {
+        showMainWindow();
+      }
+
+      if (inDevelopment) {
+        await installDevTools();
+      }
+    } catch (error) {
+      console.error("Error during app initialization:", error);
     }
+  });
 
-    if (inDevelopment) {
-      await installDevTools();
-    }
-  } catch (error) {
-    console.error("Error during app initialization:", error);
-  }
-});
+  const keepRunningInTray = () => undefined;
+  app.on("window-all-closed", keepRunningInTray);
 
-const keepRunningInTray = () => undefined;
-app.on("window-all-closed", keepRunningInTray);
+  app.on("activate", () => showMainWindow());
 
-app.on("activate", () => showMainWindow());
+  app.on("will-quit", () => {
+    globalShortcut.unregisterAll();
+    snipShortcut.dispose();
+  });
+}
 
-app.on("will-quit", () => {
-  globalShortcut.unregisterAll();
-  snipShortcut.dispose();
-});
+// `started` is true when the installer runs Sniply once to create shortcuts
+// (and on update/uninstall). Those runs, and a second copy of the app, must
+// quit without opening windows: the installer keeps its animation on screen
+// until that process exits. The squirrel check comes first so an installer
+// run never takes the single-instance lock.
+if (started || !app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  start();
+}

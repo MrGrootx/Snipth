@@ -12,6 +12,7 @@ import {
 } from "electron";
 import { formatFileName } from "@/shared/file-name";
 import type { ImageFormat, Settings } from "@/shared/settings";
+import { appIcon } from "../app-icon";
 
 const JPEG_QUALITY = 92;
 
@@ -20,10 +21,7 @@ export function copyImage(image: NativeImage) {
   return clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-/**
- * Saves an image according to the user's settings. Returns the written path,
- * or `null` when the user dismissed the "Save as" dialog.
- */
+
 export async function saveImage(
   image: NativeImage,
   settings: Settings
@@ -57,6 +55,7 @@ export function notify(options: {
 
   const notification = new Notification({
     body: options.body,
+    icon: appIcon(),
     silent: true,
     title: options.title,
   });
@@ -74,7 +73,6 @@ function encode(image: NativeImage, format: ImageFormat) {
   return format === "jpg" ? image.toJPEG(JPEG_QUALITY) : image.toPNG();
 }
 
-/** Honours an extension typed into the Save dialog, e.g. switching to .jpg. */
 function formatOf(filePath: string, fallback: ImageFormat): ImageFormat {
   const extension = path.extname(filePath).toLowerCase();
   if (extension === ".jpg" || extension === ".jpeg") {
@@ -102,7 +100,6 @@ async function askForPath(defaultPath: string) {
   return result.canceled ? null : (result.filePath ?? null);
 }
 
-/** Adds " (2)", " (3)", … when a capture with the same name already exists. */
 function uniquePath(directory: string, fileName: string) {
   const extension = path.extname(fileName);
   const base = fileName.slice(0, -extension.length);
