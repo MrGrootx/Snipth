@@ -1,5 +1,9 @@
+import { APP } from "@/shared/app-config";
+
+// The app's name comes from app.config.json; sentences that mention it use
+// i18next's $t(appName), so renaming the app updates them all.
 export const en = {
-  appName: "Sniply",
+  appName: APP.name,
   common: {
     cancel: "Cancel",
     close: "Close",
@@ -20,8 +24,8 @@ export const en = {
     jpegImage: "JPEG image",
     pngImage: "PNG image",
     screenAccessDetail:
-      "Allow Sniply under System Settings → Privacy & Security → Screen Recording, then restart Sniply.",
-    screenAccessMessage: "Sniply needs permission to record the screen.",
+      "Allow $t(appName) under System Settings → Privacy & Security → Screen Recording, then restart $t(appName).",
+    screenAccessMessage: "$t(appName) needs permission to record the screen.",
   },
   editor: {
     colors: {
@@ -135,9 +139,9 @@ export const en = {
   tray: {
     capture: "Take screenshot",
     closePins: "Close all pins",
-    open: "Open Sniply",
+    open: "Open $t(appName)",
     openFolder: "Open screenshots folder",
-    quit: "Quit Sniply",
+    quit: "Quit $t(appName)",
   },
   viewer: {
     next: "Next",
@@ -208,7 +212,7 @@ export const en = {
     hotkeyReset: "Reset to {{key}}",
     hotkeyUnavailable: "Unavailable — in use by another app?",
     hotkeyUseFallback: "Use {{key}}",
-    launchAtLogin: "Start Sniply when you log in",
+    launchAtLogin: "Start $t(appName) when you log in",
     magnifier: "Show magnifier while selecting",
     notifications: "Show notifications",
     output: "Output",
@@ -222,7 +226,7 @@ export const en = {
     admin: "Doesn't work inside apps running as administrator.",
     copy: "Copy and close",
     error: {
-      busy: "Another copy of Sniply is using it.",
+      busy: "Another copy of $t(appName) is using it.",
       crashed: "It kept stopping unexpectedly.",
       hook: "Windows blocked it (error {{code}}).",
       missing: "The keyboard helper is missing ({{path}}).",
@@ -230,7 +234,7 @@ export const en = {
     },
     fallback: "Your screenshot shortcut still works.",
     hint: {
-      active: "Opens Sniply instead of the Windows Snipping Tool.",
+      active: "Opens $t(appName) instead of the Windows Snipping Tool.",
       failed: "{{detail}}",
       off: "Windows opens its Snipping Tool for this shortcut.",
       starting: "Setting up the shortcut…",

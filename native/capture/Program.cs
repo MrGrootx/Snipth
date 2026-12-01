@@ -98,7 +98,7 @@ internal static class Program
 
     /// <summary>
     /// Coordinates and sizes in real screen pixels on every monitor, whatever
-    /// its scaling, matching what Sniply asks for.
+    /// its scaling, matching what the app asks for.
     /// </summary>
     private static void UsePhysicalPixels()
     {

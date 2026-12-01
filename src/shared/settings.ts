@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APP } from "./app-config";
 
 export const IMAGE_FORMATS = ["png", "jpg"] as const;
 
@@ -26,8 +27,7 @@ export type Settings = z.infer<typeof settingsSchema>;
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
 export type ImageFormat = Settings["imageFormat"];
 
-export const DEFAULT_FILE_NAME_PATTERN =
-  "Sniply {YYYY}-{MM}-{DD} at {HH}.{mm}.{ss}";
+export const DEFAULT_FILE_NAME_PATTERN = `${APP.name} {YYYY}-{MM}-{DD} at {HH}.{mm}.{ss}`;
 
 export function defaultHotkey(platform: NodeJS.Platform) {
   return platform === "darwin" ? "Command+Shift+X" : "PrintScreen";

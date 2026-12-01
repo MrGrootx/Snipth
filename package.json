@@ -1,5 +1,5 @@
 {
-  "name": "sniply",
+  "name": "snipth",
   "version": "0.1.0",
   "private": true,
   "description": "Fast screenshot and annotation tool for Windows and macOS",
@@ -12,6 +12,7 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "icons": "electron scripts/generate-icons.mjs",
+    "installer-gif": "electron scripts/installer-gif/make-gif.cjs",
     "make": "electron-forge make",
     "package": "electron-forge package",
     "start": "electron-forge start",
@@ -91,5 +92,5 @@
     "vitest": "^5.1.1"
   },
   "packageManager": "pnpm@10.8.0",
-  "productName": "Sniply"
+  "productName": "Snipth"
 }

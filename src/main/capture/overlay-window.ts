@@ -1,5 +1,6 @@
 import type { Display } from "electron";
 import { BrowserWindow } from "electron";
+import { APP } from "@/shared/app-config";
 import { VIEWS } from "@/shared/capture";
 import { appIcon } from "../app-icon";
 import { loadView, secureWebPreferences } from "../renderer-url";
@@ -25,7 +26,7 @@ export function createOverlayWindow(display: Display) {
     show: false,
     skipTaskbar: true,
     thickFrame: false,
-    title: "Sniply capture",
+    title: `${APP.name} capture`,
     type: isMac ? "panel" : undefined,
     webPreferences: secureWebPreferences(),
   });

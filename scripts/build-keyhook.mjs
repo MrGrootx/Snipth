@@ -1,21 +1,25 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The app's name and slug live in app.config.json (see src/shared/app-config.ts).
+const app = JSON.parse(
+  readFileSync(path.join(root, "app.config.json"), "utf8")
+);
 
 const HELPERS = [
   {
     flags: [],
     name: "keyboard helper",
-    output: "native/bin/sniply-keyhook.exe",
+    output: `native/bin/${app.slug}-keyhook.exe`,
     source: "native/keyhook/Program.cs",
   },
   {
     flags: ["/unsafe"],
     name: "capture helper",
-    output: "native/bin/sniply-capture.exe",
+    output: `native/bin/${app.slug}-capture.exe`,
     source: "native/capture/Program.cs",
   },
 ];
@@ -78,7 +82,7 @@ export function buildKeyhook({ force = false } = {}) {
   const compiler = findCompiler();
   if (!compiler) {
     throw new Error(
-      "The .NET Framework C# compiler (csc.exe) was not found, so Sniply's native helpers cannot be built."
+      `The .NET Framework C# compiler (csc.exe) was not found, so ${app.name}'s native helpers cannot be built.`
     );
   }
   for (const helper of stale) {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APP } from "./app-config";
 
 /** One screenshot in the save folder. Kept small: there can be many thousands. */
 export interface GalleryItem {
@@ -19,7 +20,8 @@ export interface GalleryListing {
   items: GalleryItem[];
 }
 
-export const GALLERY_SCHEME = "sniply";
+/** URL scheme for screenshots, thumbnails and captures, e.g. snipth://thumb/… */
+export const GALLERY_SCHEME = APP.slug;
 
 const PATH_SEPARATOR = /[\\/]/u;
 

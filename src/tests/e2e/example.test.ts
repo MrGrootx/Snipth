@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { findLatestBuild, parseElectronApp } from "electron-playwright-helpers";
+import { APP } from "@/shared/app-config";
 
 /*
  * Using Playwright with Electron:
@@ -35,7 +36,7 @@ test("renders the first page", async () => {
   const page: Page = await electronApp.firstWindow();
 
   // The app name lives in the custom title bar.
-  await expect(page.getByText("Sniply", { exact: true })).toBeVisible();
+  await expect(page.getByText(APP.name, { exact: true })).toBeVisible();
 
   const version = await electronApp.evaluate(({ app }) => app.getVersion());
   await expect(page.getByText(`v${version}`, { exact: true })).toBeVisible();

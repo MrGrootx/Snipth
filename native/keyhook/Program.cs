@@ -138,12 +138,13 @@ internal static class Program
     private static bool swallowingS;
     private static uint mainThreadId;
 
-    private static int Main()
+    private static int Main(string[] args)
     {
         mainThreadId = GetCurrentThreadId();
-
+ 
+        string lockName = args.Length > 0 ? args[0] : @"Local\AppKeyhook";
         bool createdNew;
-        using (var mutex = new Mutex(true, @"Local\SniplyKeyhook", out createdNew))
+        using (var mutex = new Mutex(true, lockName, out createdNew))
         {
             if (!createdNew)
             {
@@ -270,10 +271,7 @@ internal static class Program
         PostThreadMessageW(mainThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
     }
 
-    // Windows only lets the app that received the last key press take the
-    // foreground. The shortcut came to this helper, not to Sniply, so the
-    // helper brings Sniply's window forward: joining the foreground thread's
-    // input queue lets SetForegroundWindow succeed.
+   
     private static void Focus(IntPtr window)
     {
         if (!IsWindow(window))

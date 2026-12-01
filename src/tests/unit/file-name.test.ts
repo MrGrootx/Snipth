@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { APP } from "@/shared/app-config";
 import { formatFileName } from "@/shared/file-name";
 
 const date = new Date(2026, 0, 5, 9, 7, 3);
@@ -24,5 +25,5 @@ test("drops trailing dots and spaces, which Windows strips anyway", () => {
 });
 
 test("falls back to a default name when nothing is left", () => {
-  expect(formatFileName("  ", date)).toBe("Sniply");
+  expect(formatFileName("  ", date)).toBe(APP.name);
 });

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { app } from "electron";
+import { APP } from "@/shared/app-config";
 import type { Settings, SettingsPatch } from "@/shared/settings";
 import {
   createDefaultSettings,
@@ -16,7 +17,7 @@ function settingsFilePath() {
 
 function defaultSettings() {
   return createDefaultSettings({
-    picturesDirectory: path.join(app.getPath("pictures"), "Sniply"),
+    picturesDirectory: path.join(app.getPath("pictures"), APP.name),
     platform: process.platform,
   });
 }

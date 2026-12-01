@@ -1,5 +1,6 @@
 import type { WebContents } from "electron";
 import { BrowserWindow, Menu } from "electron";
+import { APP } from "@/shared/app-config";
 import { VIEWS } from "@/shared/capture";
 import type { Point, Rect, Size } from "@/shared/geometry";
 import { clamp } from "@/shared/geometry";
@@ -42,7 +43,7 @@ class PinService {
       resizable: false,
       show: false,
       skipTaskbar: true,
-      title: "Sniply pin",
+      title: `${APP.name} pin`,
       webPreferences: secureWebPreferences(),
       x: Math.round(screenRect.x),
       y: Math.round(screenRect.y),

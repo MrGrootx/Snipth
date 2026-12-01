@@ -5,10 +5,13 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { BrowserWindow } from "electron";
 import { app } from "electron";
+import { APP, helperExecutable } from "@/shared/app-config";
 import type { SnipShortcutStatus } from "@/shared/shortcuts";
 import { t } from "../i18n";
 
-const HELPER_NAME = "sniply-keyhook.exe";
+const HELPER_NAME = helperExecutable("keyhook");
+/** One lock per app name, so two copies never hook the shortcut at once. */
+const HELPER_LOCK = `Local\\${APP.name}Keyhook`;
 const MAX_CRASHES = 5;
 const CRASH_WINDOW_MS = 60_000;
 const QUIT_GRACE_MS = 2000;
@@ -130,7 +133,7 @@ class SnipShortcut {
     }
 
     this.setStatus({ state: "starting" });
-    const child = spawn(executable, [], {
+    const child = spawn(executable, [HELPER_LOCK], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });

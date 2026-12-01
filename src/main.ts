@@ -73,8 +73,6 @@ async function installDevTools() {
 function start() {
   registerGalleryScheme();
 
-  applyAppIdentity();
-
   app.on("second-instance", () => showMainWindow());
 
   app.whenReady().then(async () => {
@@ -112,7 +110,11 @@ function start() {
   });
 }
 
-// `started` is true when the installer runs Sniply once to create shortcuts
+// Name, data folder and app ID come first: the single-instance lock below
+// lives in the data folder.
+applyAppIdentity();
+
+// `started` is true when the installer runs the app once to create shortcuts
 // (and on update/uninstall). Those runs, and a second copy of the app, must
 // quit without opening windows: the installer keeps its animation on screen
 // until that process exits. The squirrel check comes first so an installer

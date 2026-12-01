@@ -61,7 +61,7 @@ const TEST_TIMEOUT_MS = 10_000;
 const RESULT_VISIBLE_MS = 4000;
 
 /**
- * Waits for a real Win + Shift + S press and says whether Sniply got it.
+ * Waits for a real Win + Shift + S press and says whether the app got it.
  * Nothing is captured during the test.
  */
 export function SnipTestButton({ disabled }: { disabled: boolean }) {

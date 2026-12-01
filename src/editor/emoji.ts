@@ -1,3 +1,4 @@
+import { APP } from "@/shared/app-config";
 export interface EmojiEntry {
   emoji: string;
   keywords: string;
@@ -119,7 +120,7 @@ export function warmEmojiGlyphs(
   return () => cancelIdleCallback(handle);
 }
 
-const RECENT_KEY = "sniply.recent-emoji";
+const RECENT_KEY = `${APP.slug}.recent-emoji`;
 const RECENT_LIMIT = 16;
 
 export function readRecentEmoji(): string[] {

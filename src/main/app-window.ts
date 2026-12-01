@@ -1,4 +1,5 @@
 import { app, BrowserWindow } from "electron";
+import { APP } from "@/shared/app-config";
 import { VIEWS } from "@/shared/capture";
 import { appIcon } from "./app-icon";
 import { loadView, secureWebPreferences } from "./renderer-url";
@@ -20,7 +21,7 @@ function createMainWindow() {
     minHeight: 520,
     minWidth: 720,
     show: false,
-    title: "Sniply",
+    title: APP.name,
     titleBarStyle: isMac ? "hiddenInset" : "hidden",
     trafficLightPosition: isMac ? { x: 12, y: 12 } : undefined,
     webPreferences: secureWebPreferences(),

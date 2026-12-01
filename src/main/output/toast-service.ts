@@ -1,5 +1,6 @@
 import type { WebContents } from "electron";
 import { BrowserWindow, screen, shell } from "electron";
+import { APP } from "@/shared/app-config";
 import { VIEWS } from "@/shared/capture";
 import type { ToastMessage } from "@/shared/toast";
 import { Mailbox } from "../capture/mailbox";
@@ -96,7 +97,7 @@ class ToastService {
       resizable: false,
       show: false,
       skipTaskbar: true,
-      title: "Sniply",
+      title: APP.name,
       transparent: true,
       webPreferences: secureWebPreferences(),
       width: WIDTH,

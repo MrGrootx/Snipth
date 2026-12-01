@@ -1,4 +1,4 @@
-// Renders Sniply's icons from src/assets/icon.svg.
+// Renders the app's icons from src/assets/icon.svg.
 // Run with: pnpm icons   (uses Electron's own renderer, no extra tools)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

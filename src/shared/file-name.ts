@@ -1,3 +1,5 @@
+import { APP } from "./app-config";
+
 const pad = (value: number, length = 2) => String(value).padStart(length, "0");
 
 const TOKENS: Record<string, (date: Date) => string> = {
@@ -32,5 +34,5 @@ export function formatFileName(pattern: string, date = new Date()) {
     .replace(TRAILING_DOTS_AND_SPACES, "")
     .trim();
 
-  return cleaned || "Sniply";
+  return cleaned || APP.name;
 }

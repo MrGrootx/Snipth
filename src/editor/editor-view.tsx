@@ -39,7 +39,7 @@ let lastSessionId = 0;
 
 async function createSession(frame: CaptureFrame): Promise<Session> {
   const image = new Image();
-  // Fast captures come from sniply://; requesting them with CORS keeps the
+  // Fast captures come from the app's own URL scheme; requesting them with CORS keeps the
   // canvases that read them (magnifier, pixelate, export) usable.
   image.crossOrigin = "anonymous";
   image.src = frame.image;

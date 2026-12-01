@@ -6,8 +6,9 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Rectangle } from "electron";
 import { app } from "electron";
+import { APP, helperExecutable } from "@/shared/app-config";
 
-const HELPER_NAME = "sniply-capture.exe";
+const HELPER_NAME = helperExecutable("capture");
 const GRAB_TIMEOUT_MS = 2000;
 export const CAPTURE_FILE_PATTERN = /^\d+-\d+\.bmp$/u;
 
@@ -24,7 +25,7 @@ export function canCaptureNatively() {
 }
 
 export function captureDirectory() {
-  return path.join(app.getPath("temp"), "sniply-capture");
+  return path.join(app.getPath("temp"), `${APP.slug}-capture`);
 }
 
 interface PendingGrab {
@@ -32,7 +33,6 @@ interface PendingGrab {
   resolve: () => void;
   timer: NodeJS.Timeout;
 }
-
 
 class NativeCapture {
   private child: ChildProcessWithoutNullStreams | null = null;

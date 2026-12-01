@@ -10,7 +10,6 @@ import { galleryIndex, resolveScreenshot } from "./gallery-index";
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
-
 export function registerGalleryScheme() {
   protocol.registerSchemesAsPrivileged([
     {
@@ -25,7 +24,6 @@ export function registerGalleryScheme() {
     },
   ]);
 }
-
 
 export function handleGalleryProtocol() {
   protocol.handle(GALLERY_SCHEME, async (request) => {
@@ -54,7 +52,6 @@ export function handleGalleryProtocol() {
     }
   });
 }
-
 
 async function serveCapture(url: URL) {
   const name = decodeURIComponent(url.pathname.slice(1));

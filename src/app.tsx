@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
+import { APP } from "@/shared/app-config";
 import { updateAppLanguage } from "./actions/language";
 import { syncWithLocalTheme } from "./actions/theme";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -54,6 +55,7 @@ const container = document.querySelector("#app");
 if (!container) {
   throw new Error('Root element with id "app" not found');
 }
+document.title = APP.name;
 createRoot(container).render(
   <React.StrictMode>
     <Root />

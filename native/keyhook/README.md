@@ -1,6 +1,6 @@
-# Win + Shift + S helper (`sniply-keyhook.exe`)
+# Win + Shift + S helper (`<slug>-keyhook.exe`)
 
-Lets Sniply open its capture overlay for **Win + Shift + S** instead of the
+Lets the app open its capture overlay for **Win + Shift + S** instead of the
 Windows Snipping Tool. Windows only.
 
 ## How it works
@@ -15,29 +15,29 @@ hook (`WH_KEYBOARD_LL`), which runs before Windows acts on a key press:
   unchanged (`CallNextHookEx`).
 - It taps an unassigned virtual key (`0xFF`) so releasing Win does not open
   the Start menu.
-- It reports the press on stdout (`shortcut`); Sniply opens the overlay.
-- Sniply then sends `focus <hwnd>`: Windows only lets the app that received the
+- It reports the press on stdout (`shortcut`); the app opens the overlay.
+- The app then sends `focus <hwnd>`: Windows only lets the app that received the
   last key press take the foreground, and that was the helper, so the helper
   hands focus to the overlay (`AttachThreadInput` + `SetForegroundWindow`).
   Without this, keys like Esc would go to the previous app.
 
 Protocol, one line per message:
 
-| Direction       | Message                                                                                |
-| --------------- | -------------------------------------------------------------------------------------- |
-| helper → Sniply | `ready <pid>`, `shortcut`, `focus ok\|failed\|missing`, `error <reason> <code>`, `bye` |
-| Sniply → helper | `focus <hwnd>`, `quit` (closing stdin also quits)                                      |
+| Direction    | Message                                                                                |
+| ------------ | -------------------------------------------------------------------------------------- |
+| helper → app | `ready <pid>`, `shortcut`, `focus ok\|failed\|missing`, `error <reason> <code>`, `bye` |
+| app → helper | `focus <hwnd>`, `quit` (closing stdin also quits)                                      |
 
 ## Lifecycle
 
-- Sniply (`src/main/shortcuts/snip-shortcut.ts`) starts the helper when the
+- The app (`src/main/shortcuts/snip-shortcut.ts`) starts the helper when the
   "Use Win + Shift + S" setting is on and stops it when it is turned off.
-- If the helper exits unexpectedly, Sniply restarts it with back-off, giving up
+- If the helper exits unexpectedly, the app restarts it with back-off, giving up
   after 5 crashes in a minute (the setting then shows **Failed**).
-- The helper quits when its stdin closes, which happens when Sniply exits or
+- The helper quits when its stdin closes, which happens when the app exits or
   crashes. Windows removes a process's hooks when it ends, so a stale hook
   cannot remain.
-- A named mutex (`Local\SniplyKeyhook`) keeps a second helper from hooking the
+- A named mutex (`Local\<Name>Keyhook`, passed in by the app as the first argument) keeps a second helper from hooking the
   same shortcut.
 
 ## Limitations

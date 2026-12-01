@@ -2,7 +2,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { en } from "./locales/en";
 
-// Sniply ships in English only for now. All UI text still goes through
+// The app ships in English only for now. All UI text still goes through
 // i18next, so adding a language is a matter of adding a locale file here.
 i18n.use(initReactI18next).init({
   fallbackLng: "en",

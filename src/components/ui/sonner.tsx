@@ -7,7 +7,7 @@ import {
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-// Sniply manages its own light/dark class on <html>, so the toaster takes the
+// The app manages its own light/dark class on <html>, so the toaster takes the
 // theme as a prop instead of reading it from next-themes.
 const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
   return (

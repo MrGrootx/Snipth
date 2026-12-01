@@ -26,6 +26,7 @@
     "src/**/*",
     "scripts/**/*",
     "./package.json",
+    "./app.config.json",
     "./forge.config.ts",
     "*.mts"
   ]

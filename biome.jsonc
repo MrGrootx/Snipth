@@ -27,5 +27,42 @@
         "noJsxPropsBind": "off"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      // The main process is bundled as CommonJS: `__dirname` is the build
+      // folder, and the rule's "fix" (import.meta.dirname) is undefined there,
+      // which breaks every path and stops the app from starting.
+      "includes": ["src/utils/path.ts"],
+      "linter": {
+        "rules": { "correctness": { "noGlobalDirnameFilename": "off" } }
+      }
+    },
+    {
+      // The pin window's whole surface is for dragging, zooming and the
+      // context menu; it has no keyboard role of its own.
+      "includes": ["src/pin/pin-view.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementInteractions": "off",
+            "noStaticElementInteractions": "off"
+          }
+        }
+      }
+    },
+    {
+      // The installer GIF generator: bit packing (LZW, colour keys) in tight
+      // loops, and frames rendered in order, which these rules don't fit.
+      "includes": ["scripts/installer-gif/**"],
+      "linter": {
+        "rules": {
+          // Frames must render one after another.
+          "performance": { "noAwaitInLoops": "off" },
+          "style": { "noIncrementDecrement": "off" },
+          "suspicious": { "noBitwiseOperators": "off" }
+        }
+      }
+    }
+  ]
 }

@@ -21,7 +21,7 @@ interface ScreenshotShortcutRowProps {
   value: string;
 }
 
-/** Sniply's own, customizable capture shortcut. */
+/** The app's own, customizable capture shortcut. */
 export function ScreenshotShortcutRow({
   onChange,
   platform,

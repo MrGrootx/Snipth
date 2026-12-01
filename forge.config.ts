@@ -4,32 +4,42 @@ import { MakerZIP } from "@electron-forge/maker-zip";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { VitePlugin } from "@electron-forge/plugin-vite";
 import type { ForgeConfig } from "@electron-forge/shared-types";
+import packageJson from "./package.json";
 import { buildKeyhook } from "./scripts/build-keyhook.mjs";
+import { APP, helperExecutable } from "./src/shared/app-config";
 
 const isWindows = process.platform === "win32";
+
+if (packageJson.productName !== APP.name || packageJson.name !== APP.slug) {
+  throw new Error(
+    `package.json must have "name": "${APP.slug}" and "productName": "${APP.name}" to match app.config.json.`
+  );
+}
 
 const config: ForgeConfig = {
   makers: [
     new MakerSquirrel({
       loadingGif: "assets/installing.gif",
-      name: "Sniply",
+      name: APP.name,
       setupIcon: "assets/icon.ico",
     }),
     new MakerZIP({}, ["darwin"]),
   ],
   packagerConfig: {
-    appBundleId: "com.sniply.app",
+    appBundleId: APP.appId,
     asar: true,
-    executableName: "Sniply",
+    executableName: APP.name,
     icon: "assets/icon",
     extraResource: isWindows
-      ? ["native/bin/sniply-keyhook.exe", "native/bin/sniply-capture.exe"]
+      ? [
+          `native/bin/${helperExecutable("keyhook")}`,
+          `native/bin/${helperExecutable("capture")}`,
+        ]
       : [],
     extendInfo: {
-      NSScreenCaptureUsageDescription:
-        "Sniply needs screen access to take screenshots.",
+      NSScreenCaptureUsageDescription: `${APP.name} needs screen access to take screenshots.`,
     },
-    name: "Sniply",
+    name: APP.name,
   },
   plugins: [
     new VitePlugin({

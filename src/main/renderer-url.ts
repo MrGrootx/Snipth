@@ -21,7 +21,7 @@ export function loadView(window: BrowserWindow, view: View) {
   );
 }
 
-/** Web preferences shared by every Sniply window. */
+/** Web preferences shared by every app window. */
 export function secureWebPreferences(): Electron.WebPreferences {
   return {
     contextIsolation: true,
