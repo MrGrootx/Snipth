@@ -1,9 +1,14 @@
+import { copyFile, mkdir, rm } from "node:fs/promises";
+import path from "node:path";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 import { MakerSquirrel } from "@electron-forge/maker-squirrel";
 import { MakerZIP } from "@electron-forge/maker-zip";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { VitePlugin } from "@electron-forge/plugin-vite";
-import type { ForgeConfig } from "@electron-forge/shared-types";
+import type {
+  ForgeConfig,
+  ForgeMakeResult,
+} from "@electron-forge/shared-types";
 import packageJson from "./package.json";
 import { buildKeyhook } from "./scripts/build-keyhook.mjs";
 import { APP, helperExecutable } from "./src/shared/app-config";
@@ -16,6 +21,41 @@ if (packageJson.productName !== APP.name || packageJson.name !== APP.slug) {
   );
 }
 
+const RELEASE_DIR = path.join("out", "release");
+
+/** Release file name for a maker's output, or null if it is not uploaded. */
+function releaseName(artifact: string, platform: string, arch: string) {
+  const file = path.basename(artifact);
+  if (file.endsWith("Setup.exe")) {
+    return `${APP.name}-Setup.exe`;
+  }
+  if (file.endsWith(".zip")) {
+    const os = platform === "win32" ? "windows" : platform;
+    return `${APP.name}-${os}-${arch}-portable.zip`;
+  }
+  return null;
+}
+
+async function collectRelease(results: ForgeMakeResult[]) {
+  await rm(RELEASE_DIR, { force: true, recursive: true });
+  await mkdir(RELEASE_DIR, { recursive: true });
+  const files = results.flatMap(({ arch, artifacts, platform }) =>
+    artifacts.flatMap((artifact) => {
+      const name = releaseName(artifact, platform, arch);
+      return name ? [{ artifact, name }] : [];
+    })
+  );
+  await Promise.all(
+    files.map(({ artifact, name }) =>
+      copyFile(artifact, path.join(RELEASE_DIR, name))
+    )
+  );
+  const copied = files.map(({ name }) => name);
+  console.log(
+    `\nRelease files in ${path.resolve(RELEASE_DIR)}:\n${copied.map((name) => `  ${name}`).join("\n")}\n`
+  );
+}
+
 const config: ForgeConfig = {
   makers: [
     new MakerSquirrel({
@@ -23,7 +63,7 @@ const config: ForgeConfig = {
       name: APP.name,
       setupIcon: "assets/icon.ico",
     }),
-    new MakerZIP({}, ["darwin"]),
+    new MakerZIP({}, ["darwin", "win32"]),
   ],
   packagerConfig: {
     appBundleId: APP.appId,
@@ -77,6 +117,10 @@ const config: ForgeConfig = {
     generateAssets: () => {
       buildKeyhook();
       return Promise.resolve();
+    },
+    postMake: async (_config, results) => {
+      await collectRelease(results);
+      return results;
     },
   },
   rebuildConfig: {},
