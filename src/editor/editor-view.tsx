@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   cancelCapture,
   nextOverlayEvent,
@@ -158,15 +158,7 @@ function Editor({
       style={{ cursor }}
       {...pointerControls}
     >
-      <img
-        alt=""
-        className="pointer-events-none absolute inset-0 size-full"
-        crossOrigin="anonymous"
-        draggable={false}
-        height={view.height}
-        src={frame.image}
-        width={view.width}
-      />
+      <ScreenBackdrop image={image} view={view} />
       <AnnotationCanvas image={image} view={view} />
       <SelectionFrame pixelScale={pixelScale} />
       <ShapeHandles />
@@ -175,6 +167,38 @@ function Editor({
       <CaptureHint modKey={modKey} />
       <Toolbar actions={actions} modKey={modKey} view={view} />
     </div>
+  );
+}
+
+
+function ScreenBackdrop({
+  image,
+  view,
+}: {
+  image: HTMLImageElement;
+  view: Size;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d", { alpha: false });
+    if (!(canvas && ctx)) {
+      return;
+    }
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(view.width * ratio);
+    canvas.height = Math.round(view.height * ratio);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  }, [image, view]);
+
+  return (
+    <canvas
+      className="pointer-events-none absolute inset-0"
+      ref={ref}
+      style={{ height: view.height, width: view.width }}
+    />
   );
 }
 

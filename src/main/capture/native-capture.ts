@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import type { Rectangle } from "electron";
+import type { BrowserWindow, Rectangle } from "electron";
 import { app } from "electron";
 import { APP, helperExecutable } from "@/shared/app-config";
 
@@ -51,6 +51,23 @@ class NativeCapture {
   }
 
   grab(rect: Rectangle, file: string): Promise<void> {
+    return this.request(
+      (id) =>
+        `grab ${id} ${rect.x} ${rect.y} ${rect.width} ${rect.height} ${file}`
+    );
+  }
+
+  disableShowAnimation(window: BrowserWindow): Promise<void> {
+    if (!canCaptureNatively()) {
+      return Promise.resolve();
+    }
+    const handle = window.getNativeWindowHandle();
+    const hwnd =
+      handle.length >= 8 ? handle.readBigUInt64LE(0) : handle.readUInt32LE(0);
+    return this.request((id) => `noanim ${id} ${hwnd}`);
+  }
+
+  private request(command: (id: string) => string): Promise<void> {
     const child = this.ensureRunning();
     this.lastId += 1;
     const id = String(this.lastId);
@@ -60,9 +77,7 @@ class NativeCapture {
         reject(new Error("The capture helper did not respond in time."));
       }, GRAB_TIMEOUT_MS);
       this.pending.set(id, { reject, resolve, timer });
-      child.stdin.write(
-        `grab ${id} ${rect.x} ${rect.y} ${rect.width} ${rect.height} ${file}\n`
-      );
+      child.stdin.write(`${command(id)}\n`);
     });
   }
 

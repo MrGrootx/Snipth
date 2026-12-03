@@ -58,6 +58,12 @@ internal static class Program
         IntPtr dc, ref BITMAPINFOHEADER info, uint usage,
         out IntPtr bits, IntPtr section, uint offset);
 
+    private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr window, int attribute, ref int value, int size);
+
     private static int Main()
     {
         UsePhysicalPixels();
@@ -70,6 +76,18 @@ internal static class Program
             if (parts[0] == "quit")
             {
                 break;
+            }
+            if (parts[0] == "noanim" && parts.Length == 3)
+            {
+                // Overlays must appear at once, without Windows' zoom-in animation.
+                int disabled = 1;
+                int result = DwmSetWindowAttribute(
+                    new IntPtr(long.Parse(parts[2])),
+                    DWMWA_TRANSITIONS_FORCEDISABLED, ref disabled, sizeof(int));
+                Reply(result == 0
+                    ? "done " + parts[1]
+                    : "fail " + parts[1] + " DwmSetWindowAttribute 0x" + result.ToString("X8"));
+                continue;
             }
             if (parts[0] != "grab" || parts.Length < 7)
             {
