@@ -1,75 +1,41 @@
-<p align="center">
-  <img src="assets/icon.png" width="96" alt="Snipth icon">
-</p>
+<h1>
+  <img src="assets/icon.png" width="44" height="44" align="absmiddle" alt="">
+  Snipth
+</h1>
 
-<h1 align="center">Snipth</h1>
+A free screenshot tool for Windows. Select any part of your screen, add arrows, text or highlights, and copy, save or pin the result.
 
-<p align="center">Fast screenshot and annotation tool for Windows.</p>
+[**Download**](https://github.com/MrGrootx/Sniply-electron/releases/latest) · [Shortcuts](#keyboard-shortcuts) · [Development](#development)
+
+![Snipth capture overlay with annotations](assets/preview.png)
 
 ## Features
 
-- **Capture any area.** Press your shortcut, drag over the part of the screen you want, then copy, save or pin it.
-- **Annotate before you share.** Pen, highlighter, lines, straight or curved arrows, rectangles, ellipses, text, numbered markers, emoji and pixelate. Everything you add can be moved or deleted afterwards.
-- **Your shortcut.** Pick any key combination, or let Snipth take over Win+Shift+S instead of the Snipping Tool.
-- **Gallery.** Browse, search, sort and delete your screenshots. It stays smooth even with tens of thousands of files.
-- **Pin to screen.** Keep a capture floating on top of other windows while you work.
+- **Capture any area** with PrintScreen, your own shortcut, or Win+Shift+S in place of the Snipping Tool.
+- **Annotate** with pen, highlighter, lines, arrows, boxes, ellipses, text, numbered markers, emoji and pixelate. Everything stays editable.
+- **Copy, save or pin** a capture so it floats above your other windows.
+- **Gallery** of every screenshot you save, fast even with thousands of files.
+- **Private.** No account, no analytics, works fully offline.
 
 ## Install
 
-Download `Snipth-x.y.z-Setup.exe` from the [Releases](https://github.com/MrGrootx/Sniply-electron/releases) page and run it. Snipth installs for your user account (no admin needed) and adds Start menu and desktop shortcuts.
+Download `Snipth-Setup.exe` from the [latest release](https://github.com/MrGrootx/Sniply-electron/releases/latest) and run it. No admin rights needed. Prefer no installer? Use `Snipth-windows-x64-portable.zip`, unzip it and run `Snipth.exe`.
 
-The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
+The app isn't code-signed yet, so Windows SmartScreen may warn you. Click **More info**, then **Run anyway**.
 
-## Editor shortcuts
+## Keyboard shortcuts
 
-| Key                    | Action                                                            |
-| ---------------------- | ----------------------------------------------------------------- |
-| `V`                    | Select: drag an annotation to move it, or the capture area        |
-| `P` / `M`              | Pen / highlighter                                                 |
-| `L` / `A`              | Line / arrow                                                      |
-| `R` / `E`              | Rectangle / ellipse                                               |
-| `T`                    | Text                                                              |
-| `N`                    | Numbered marker                                                   |
-| `J`                    | Emoji                                                             |
-| `B`                    | Pixelate                                                          |
-| `[` / `]`              | Smaller / bigger brush                                            |
-| Arrow keys             | Nudge the selected annotation, or the capture area (Shift: 10 px) |
-| `Delete` / `Backspace` | Delete the selected annotation                                    |
-| `Ctrl+A`               | Select the whole screen                                           |
-| `Ctrl+Z` / `Ctrl+Y`    | Undo / redo                                                       |
-| `Ctrl+C` or `Enter`    | Copy and close                                                    |
-| `Ctrl+S`               | Save                                                              |
-| `Ctrl+P`               | Pin to screen                                                     |
-| `Esc`                  | Deselect the annotation, then cancel                              |
-
-With the emoji, number or text tool, drag one you've already placed to move it.
-
-## Renaming the app
-
-The app's name lives in one place, [`app.config.json`](app.config.json):
-
-```json
-{
-  "name": "Snipth",
-  "slug": "snipth",
-  "appId": "com.snipth.app",
-  "formerNames": ["Sniply"]
-}
-```
-
-- `name` is shown everywhere: windows, tray, dialogs, toasts and the installer.
-- `slug` (lowercase) names technical things: the helper `.exe` files, the image URL scheme and temp folders.
-- `appId` is the reverse-domain ID (macOS bundle ID; Windows app ID in development).
-- `formerNames` lists earlier names. On the first start under a new name, settings are copied over from them.
-
-To rename:
-
-1. Edit `app.config.json`, and add the old name to `formerNames`.
-2. Set `"name"` (the slug) and `"productName"` (the name) in `package.json` to match. The build stops with a message if they differ.
-3. Run `pnpm installer-gif` to redraw the installer animation with the new name.
-4. Run `pnpm make`.
-
-The installer for a new name installs as a separate app, so uninstall the old one from **Settings → Apps**.
+| Key                           | Action                                      |
+| ----------------------------- | ------------------------------------------- |
+| `Enter` / `Ctrl+S` / `Ctrl+P` | Copy / save / pin                           |
+| `Esc`                         | Cancel                                      |
+| `V` `P` `M` `L` `A`           | Select, pen, highlighter, line, arrow       |
+| `R` `E` `T` `N` `J` `B`       | Box, ellipse, text, number, emoji, pixelate |
+| `Ctrl+Z` / `Ctrl+Y`           | Undo / redo                                 |
+| `Ctrl+A`                      | Select the whole screen                     |
+| `[` / `]`                     | Smaller / bigger brush                      |
+| Arrow keys                    | Nudge (hold Shift for 10 px)                |
+| `Delete`                      | Delete the selected annotation              |
 
 ## Development
 
@@ -77,23 +43,12 @@ Requires Node 24 and pnpm 10.
 
 ```bash
 pnpm install
-pnpm start
+pnpm start      # run in development
+pnpm make       # build; upload the files in out/release
+pnpm test       # unit tests
+pnpm check      # lint and format
 ```
-
-| Script                    | What it does                                    |
-| ------------------------- | ----------------------------------------------- |
-| `pnpm start`              | Run the app in development                      |
-| `pnpm package`            | Package the app                                 |
-| `pnpm make`               | Build the installer                             |
-| `pnpm build:native`       | Rebuild the Windows shortcut helper             |
-| `pnpm installer-gif`      | Redraw the installer animation (after renaming) |
-| `pnpm test`               | Unit tests                                      |
-| `pnpm test:e2e`           | End-to-end tests (Playwright)                   |
-| `pnpm check` / `pnpm fix` | Lint and format                                 |
-| `pnpm typecheck`          | TypeScript check                                |
-
-Built with Electron, Electron Forge and Vite, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Router, Query and Virtual, and oRPC.
 
 ## License
 
-MIT
+[MIT](LICENSE)
